@@ -1,0 +1,74 @@
+﻿@model LandingViewModel
+@{
+    ViewData["Title"] = T["nav.home"];
+    var langs = Model.Languages.ToList();
+}
+
+<!-- ============ hero ============ -->
+<section class="pw-landing-hero mb-4">
+    <div class="pw-hero-grid">
+        <div>
+            <span class="pw-eyebrow mb-3">LinguaSphere</span>
+            <h1 class="pw-display mb-3">@T["home.hero"]</h1>
+            <p class="pw-lead mb-4">@T["home.lead"]</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-success btn-lg" asp-controller="Account" asp-action="Register">@T["btn.getstarted"] <i class="bi bi-arrow-right ms-1"></i></a>
+                <a class="btn btn-outline-secondary btn-lg" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-1"></i>@T["btn.haveaccount"]</a>
+            </div>
+        </div>
+
+        <!-- floating language cards -->
+        <div class="pw-hero-visual" aria-hidden="true">
+            @foreach (var l in langs.Take(4))
+            {
+                <div class="pw-float-card">
+                    <span class="flag">@l.FlagEmoji</span>
+                    <div><div class="t1">@l.Name</div><div class="t2">@l.NativeName</div></div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ============ numbers ============ -->
+<div class="row g-3 mb-5">
+    <div class="col-4 pw-reveal"><div class="card pw-card pw-glass-stat"><div class="num" data-count="@Model.LearnerCount">0</div><small class="text-muted">@T["home.learners"]</small></div></div>
+    <div class="col-4 pw-reveal" style="--d:.1s"><div class="card pw-card pw-glass-stat"><div class="num" data-count="@Model.LanguageCount">0</div><small class="text-muted">@T["home.languages"]</small></div></div>
+    <div class="col-4 pw-reveal" style="--d:.2s"><div class="card pw-card pw-glass-stat"><div class="num" data-count="@Model.CourseCount">0</div><small class="text-muted">@T["home.courses"]</small></div></div>
+</div>
+
+<!-- ============ languages (slides sideways, stops when you point at it) ============ -->
+<div class="text-center mb-3 pw-reveal">
+    <h3 class="mb-1">@T["home.canlearn"]</h3>
+</div>
+<div class="pw-marquee mb-5 pw-reveal">
+    <div class="pw-marquee-track">
+        @for (var round = 0; round < 2; round++)
+        {
+            foreach (var lang in langs)
+            {
+                <span class="pw-lang-chip text-nowrap" style="margin:0">@lang.FlagEmoji @lang.Name <span class="text-muted small">@lang.NativeName</span></span>
+            }
+        }
+    </div>
+</div>
+
+<!-- ============ features ============ -->
+<div class="text-center mb-4 pw-reveal">
+    <h3 class="mb-1">@T["home.everything"]</h3>
+</div>
+<div class="row g-3 mb-5">
+    <div class="col-md-4 pw-reveal"><div class="card pw-card pw-link pw-feature h-100 p-4"><div class="pw-icon-tile mb-3">🎧</div><h5>@T["home.f1.title"]</h5><p class="text-muted mb-0">@T["home.f1.text"]</p></div></div>
+    <div class="col-md-4 pw-reveal" style="--d:.1s"><div class="card pw-card pw-link pw-feature h-100 p-4"><div class="pw-icon-tile mb-3">💬</div><h5>@T["home.f2.title"]</h5><p class="text-muted mb-0">@T["home.f2.text"]</p></div></div>
+    <div class="col-md-4 pw-reveal" style="--d:.2s"><div class="card pw-card pw-link pw-feature h-100 p-4"><div class="pw-icon-tile mb-3">🏆</div><h5>@T["home.f3.title"]</h5><p class="text-muted mb-0">@T["home.f3.text"]</p></div></div>
+</div>
+
+<!-- ============ call to action ============ -->
+<div class="pw-cta pw-reveal">
+    <h3 class="mb-2">@T["home.more"]</h3>
+    <p class="mb-4 mx-auto" style="max-width: 36rem; opacity: .92;">@T["home.more.text"]</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a class="btn btn-light btn-lg" asp-controller="Account" asp-action="Register">@T["btn.getstarted"] <i class="bi bi-arrow-right ms-1"></i></a>
+        <a class="btn btn-outline-light btn-lg" asp-controller="Home" asp-action="About"><i class="bi bi-info-circle me-1"></i>@T["nav.about"]</a>
+    </div>
+</div>

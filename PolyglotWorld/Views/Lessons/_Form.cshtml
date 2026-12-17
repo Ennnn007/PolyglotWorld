@@ -1,0 +1,23 @@
+﻿@model LessonFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<input type="hidden" asp-for="Id" />
+<input type="hidden" asp-for="CourseId" />
+
+<div class="row g-3">
+    <div class="col-md-9">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" placeholder="e.g. Greetings" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="OrderNo" class="form-label"></label>
+        <input asp-for="OrderNo" type="number" min="1" class="form-control" />
+        <span asp-validation-for="OrderNo" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Content" class="form-label"></label>
+        <textarea asp-for="Content" class="form-control" rows="6" placeholder="Explain the new words, grammar or tips for this lesson."></textarea>
+        <span asp-validation-for="Content" class="text-danger small"></span>
+    </div>
+</div>

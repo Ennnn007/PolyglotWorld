@@ -1,0 +1,34 @@
+﻿@model LanguageFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" placeholder="e.g. German" />
+        <span asp-validation-for="Name" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="NativeName" class="form-label"></label>
+        <input asp-for="NativeName" class="form-control" placeholder="e.g. Deutsch" />
+        <span asp-validation-for="NativeName" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Code" class="form-label"></label>
+        <input asp-for="Code" class="form-control" placeholder="e.g. de" />
+        <span asp-validation-for="Code" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="FlagEmoji" class="form-label"></label>
+        <input asp-for="FlagEmoji" class="form-control" placeholder="e.g. 🇩🇪" />
+        <span asp-validation-for="FlagEmoji" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+        <div class="form-text">Inactive languages stay in the database but are hidden from new courses and the home page.</div>
+    </div>
+</div>

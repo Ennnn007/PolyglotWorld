@@ -1,0 +1,237 @@
+﻿@model ProfileViewModel
+@using PolyglotWorld.Services
+@{
+    var p = Model.Profile;
+    ViewData["Title"] = Model.IsOwner ? T["prof.my"] : p.Username;
+    var learning = Model.Languages.Where(x => x.IsLearning).ToList();
+    var speaks = Model.Languages.Where(x => !x.IsLearning).ToList();
+    // Level / XP / streak / stars / gems / languages / collection only exist for learners
+    var isLearner = p.Role == UserRole.Learner;
+}
+
+<div class="card pw-card p-4 mb-3">
+    <div class="row align-items-center g-3">
+        <div class="col-md-3 text-center">
+            <div class="pw-avatar-wrap @(Model.HasFrame ? "pw-frame-galaxy" : p.IsVip ? "pw-frame-gold" : "")">
+                @if (!string.IsNullOrEmpty(p.ProfilePicturePath))
+                {
+                    <img class="pw-avatar-img" src="@p.ProfilePicturePath" alt="@p.Username" />
+                }
+                else
+                {
+                    <div class="pw-avatar-initial">@(p.Username.Substring(0, 1).ToUpper())</div>
+                }
+            </div>
+        </div>
+        <div class="col-md-9">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <h2 class="mb-1">
+                        @p.Username
+                        @foreach (var b in Model.Badges)
+                        {
+                            <span title="@b.Name">@ShopIcons.Emoji(b.ItemType)</span>
+                        }
+                    </h2>
+                    @if (!string.IsNullOrEmpty(p.PublicId))
+                    {
+                        <div class="text-muted small mb-1">@T.Format("prof.id", p.PublicId)</div>
+                    }
+                    <div class="mb-2">
+                        <span class="badge @(p.Role == UserRole.Admin ? "bg-danger" : p.Role == UserRole.Educator ? "bg-primary" : "bg-success")">@T["role." + p.Role.ToString().ToLowerInvariant()]</span>
+                        @if (p.IsVip)
+                        {
+                            <span class="badge bg-warning text-dark"><i class="bi bi-gem me-1"></i>VIP</span>
+                        }
+                        @if (!string.IsNullOrEmpty(p.Country))
+                        {
+                            <span class="text-muted ms-1"><i class="bi bi-geo-alt me-1"></i>@p.Country</span>
+                        }
+                    </div>
+                </div>
+                @if (Model.IsOwner)
+                {
+                    <div class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Edit"><i class="bi bi-pencil-square me-1"></i>@T["prof.edit"]</a>
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="ChangePassword"><i class="bi bi-key me-1"></i>@T["prof.changepw"]</a>
+                    </div>
+                }
+                else if (Model.FriendState != null)
+                {
+                    var back = Context.Request.Path.ToString();
+                    <div class="text-nowrap">
+                        @if (Model.FriendState == "none")
+                        {
+                            <form asp-controller="Friends" asp-action="SendRequest" asp-route-id="@p.Id" method="post" class="d-inline">
+                                <input type="hidden" name="returnUrl" value="@back" />
+                                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-person-plus me-1"></i>@T["prof.add"]</button>
+                            </form>
+                        }
+                        else if (Model.FriendState == "sent")
+                        {
+                            <form asp-controller="Friends" asp-action="Cancel" asp-route-id="@Model.FriendshipId" method="post" class="d-inline">
+                                <input type="hidden" name="returnUrl" value="@back" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-hourglass-split me-1"></i>@T["prof.sentcancel"]</button>
+                            </form>
+                        }
+                        else if (Model.FriendState == "received")
+                        {
+                            <form asp-controller="Friends" asp-action="Respond" asp-route-id="@Model.FriendshipId" method="post" class="d-inline">
+                                <input type="hidden" name="returnUrl" value="@back" />
+                                <button type="submit" name="accept" value="true" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>@T["prof.accept"]</button>
+                                <button type="submit" name="accept" value="false" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1"></i>@T["prof.decline"]</button>
+                            </form>
+                        }
+                        else if (Model.FriendState == "friends")
+                        {
+                            <span class="badge bg-success me-1"><i class="bi bi-people-fill me-1"></i>@T["prof.friends"]</span>
+                            <a class="btn btn-sm btn-outline-success me-1" asp-controller="Chat" asp-action="With" asp-route-id="@p.Id"><i class="bi bi-chat-dots me-1"></i>@T["prof.message"]</a>
+                            <form asp-controller="Friends" asp-action="Remove" asp-route-id="@Model.FriendshipId" method="post" class="d-inline" data-confirm-title="@T["prof.removetitle"]" data-confirm-ok="@T["prof.remove"]" data-confirm="@T["prof.removebody"]">
+                                <input type="hidden" name="returnUrl" value="@back" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-person-dash me-1"></i>@T["prof.remove"]</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="text-muted small">@T["prof.declined"]</span>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(p.Bio))
+            {
+                <p class="mb-2" style="white-space: pre-line;">@p.Bio</p>
+            }
+            else if (Model.IsOwner)
+            {
+                <p class="text-muted mb-2">@Html.Raw(T["prof.nobio"])</p>
+            }
+            <div class="small text-muted"><i class="bi bi-calendar3 me-1"></i>@T.Format("prof.since", p.CreatedAt.ToLocalTime().ToString("MMMM yyyy"))</div>
+            @if (!Model.IsOwner && p.Role != UserRole.Admin)
+            {
+                <div class="mt-2"><a class="small text-decoration-none text-muted" asp-controller="Reports" asp-action="Create" asp-route-type="User" asp-route-id="@p.Id"><i class="bi bi-flag me-1"></i>@T["prof.report"]</a></div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (isLearner)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🎯</div><div class="pw-stat-value">@p.Level</div><small class="text-muted">@T["rank.col.level"]</small></div></div>
+        <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">✨</div><div class="pw-stat-value">@p.Xp</div><small class="text-muted">@T["prof.totalxp"]</small></div></div>
+        <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🔥</div><div class="pw-stat-value">@p.StreakDays</div><small class="text-muted">@T["result.streak"]</small></div></div>
+        <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">⭐</div><div class="pw-stat-value">@p.Stars</div><small class="text-muted">@T["prof.stars"]</small></div></div>
+        @if (Model.Rank.HasValue)
+        {
+            <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🏆</div><div class="pw-stat-value">#@Model.Rank</div><small class="text-muted">@T["rank.col.rank"]</small></div></div>
+        }
+        @if (Model.IsOwner)
+        {
+            <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💎</div><div class="pw-stat-value">@p.Gems</div><small class="text-muted">@T["result.gems"]</small></div></div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card pw-card p-3 h-100">
+                <h5><i class="bi bi-translate me-1"></i>@T["prof.languages"]</h5>
+                @if (!Model.Languages.Any())
+                {
+                    <p class="text-muted mb-0">@T["prof.nolangs"]</p>
+                }
+                else
+                {
+                    @if (learning.Any())
+                    {
+                        <div class="small text-muted">@T["skill.learning"]</div>
+                        <div class="mb-2">
+                            @foreach (var l in learning)
+                            {
+                                <span class="pw-lang-chip">@l.Language?.FlagEmoji @l.Language?.Name · @T["level." + l.Level]</span>
+                            }
+                        </div>
+                    }
+                    @if (speaks.Any())
+                    {
+                        <div class="small text-muted">@T["prof.speaks"]</div>
+                        <div>
+                            @foreach (var l in speaks)
+                            {
+                                <span class="pw-lang-chip">@l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                        </div>
+                    }
+                }
+                @if (Model.IsOwner && User.IsInRole("Learner"))
+                {
+                    <div class="mt-2"><a asp-controller="Onboarding" asp-action="Index" class="small text-decoration-none"><i class="bi bi-pencil me-1"></i>@T["learn.change"]</a></div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card pw-card p-3 h-100">
+                <h5><i class="bi bi-award me-1"></i>@T["prof.collection"]</h5>
+                @if (!Model.Badges.Any() && !Model.Decorations.Any() && !(Model.IsOwner && Model.Bag.Any()))
+                {
+                    <p class="text-muted mb-0">@T["prof.noitems"]</p>
+                    @if (Model.IsOwner && User.IsInRole("Learner"))
+                    {
+                        <div class="mt-2"><a asp-controller="Shop" asp-action="Index" class="btn btn-sm btn-success"><i class="bi bi-bag-heart me-1"></i>@T["prof.visitshop"]</a></div>
+                    }
+                }
+                else
+                {
+                    @if (Model.Badges.Any())
+                    {
+                        <div class="small text-muted">@T["prof.badges"]</div>
+                        <div class="mb-2">
+                            @foreach (var b in Model.Badges)
+                            {
+                                <span class="pw-lang-chip">@ShopIcons.Emoji(b.ItemType) @b.Name</span>
+                            }
+                        </div>
+                    }
+                    @if (Model.Decorations.Any())
+                    {
+                        <div class="small text-muted">@T["prof.decor"] <span class="text-muted">@T["prof.decornote"]</span></div>
+                        <div class="mb-2">
+                            @foreach (var d in Model.Decorations)
+                            {
+                                <span class="pw-lang-chip">@ShopIcons.Emoji(d.ItemType) @d.Name</span>
+                            }
+                        </div>
+                    }
+                    @if (Model.IsOwner && Model.Bag.Any())
+                    {
+                        <div class="small text-muted">@T["prof.bag"] <span class="text-muted">@T["prof.bagnote"]</span></div>
+                        <div>
+                            @foreach (var x in Model.Bag)
+                            {
+                                <span class="pw-lang-chip">@ShopIcons.Emoji(x.ShopItem!.ItemType) @x.ShopItem.Name × @x.Quantity</span>
+                            }
+                        </div>
+                    }
+                    @if (Model.IsOwner && User.IsInRole("Learner"))
+                    {
+                        <div class="mt-2"><a asp-controller="Shop" asp-action="Index" class="small text-decoration-none"><i class="bi bi-bag-heart me-1"></i>@T["prof.goshop"]</a></div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.IsOwner)
+{
+    <div class="card pw-card p-3 mt-3">
+        <h5><i class="bi bi-person-lock me-1"></i>@T["prof.private"] <small class="text-muted fs-6">@T["prof.privnote"]</small></h5>
+        <div class="row">
+            <div class="col-md-4"><span class="text-muted">@T["prof.email"]</span> @p.Email</div>
+            <div class="col-md-4"><span class="text-muted">@T["prof.birthday"]</span> @(p.Birthday.HasValue ? p.Birthday.Value.ToString("dd MMM yyyy") : T["prof.notset"])</div>
+            <div class="col-md-4"><span class="text-muted">@T["prof.gender"]</span> @(string.IsNullOrEmpty(p.Gender) ? T["prof.notset"] : p.Gender)</div>
+        </div>
+    </div>
+}

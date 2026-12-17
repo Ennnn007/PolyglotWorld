@@ -1,0 +1,114 @@
+﻿@model UsersIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Users";
+    string RoleBadge(UserRole r) => r == UserRole.Admin ? "bg-danger" : r == UserRole.Educator ? "bg-primary" : "bg-success";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-person-gear me-2"></i>Users</h2>
+    <a class="btn btn-success" asp-action="Create"><i class="bi bi-person-plus me-1"></i>New account</a>
+</div>
+
+<div class="row g-2 mb-3 text-center">
+    <div class="col-6 col-md"><a class="text-decoration-none text-dark" asp-action="Index" asp-route-role="Learner"><div class="card pw-card pw-link p-2"><div class="fs-4 fw-bold">@Model.Learners</div><small class="text-muted">Learners</small></div></a></div>
+    <div class="col-6 col-md"><a class="text-decoration-none text-dark" asp-action="Index" asp-route-role="Educator"><div class="card pw-card pw-link p-2"><div class="fs-4 fw-bold">@Model.Educators</div><small class="text-muted">Educators</small></div></a></div>
+    <div class="col-6 col-md"><a class="text-decoration-none text-dark" asp-action="Index" asp-route-role="Admin"><div class="card pw-card pw-link p-2"><div class="fs-4 fw-bold">@Model.Admins</div><small class="text-muted">Admins</small></div></a></div>
+    <div class="col-6 col-md"><a class="text-decoration-none text-dark" asp-action="Index" asp-route-status="blocked"><div class="card pw-card pw-link p-2"><div class="fs-4 fw-bold text-danger">@Model.Blocked</div><small class="text-muted">Blocked</small></div></a></div>
+    <div class="col-12 col-md"><a class="text-decoration-none text-dark" asp-action="Index" asp-route-status="unverified"><div class="card pw-card pw-link p-2"><div class="fs-4 fw-bold text-warning">@Model.Unverified</div><small class="text-muted">Not verified</small></div></a></div>
+</div>
+
+<form method="get" class="card pw-card p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-5"><input name="q" value="@Model.Search" class="form-control" placeholder="Search username or email" /></div>
+        <div class="col-md-2">
+            <select name="role" class="form-select">
+                <option value="">All roles</option>
+                <option value="Learner" selected="@(Model.Role == "Learner")">Learner</option>
+                <option value="Educator" selected="@(Model.Role == "Educator")">Educator</option>
+                <option value="Admin" selected="@(Model.Role == "Admin")">Admin</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="status" class="form-select">
+                <option value="">Any status</option>
+                <option value="active" selected="@(Model.Status == "active")">Active</option>
+                <option value="blocked" selected="@(Model.Status == "blocked")">Blocked</option>
+                <option value="unverified" selected="@(Model.Status == "unverified")">Not verified</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-grid d-md-flex gap-2">
+            <button type="submit" class="btn btn-outline-success"><i class="bi bi-search me-1"></i>Search</button>
+            <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="card pw-card p-3">
+    @if (!Model.Users.Any())
+    {
+        <p class="text-muted mb-0">No users found.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var u in Model.Users)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    @if (!string.IsNullOrEmpty(u.ProfilePicturePath))
+                                    {
+                                        <img class="pw-avatar-sm me-2" src="@u.ProfilePicturePath" alt="" />
+                                    }
+                                    else
+                                    {
+
+                                        <span class="pw-avatar-sm pw-avatar-sm-initial me-2">@(u.Username.Substring(0, 1).ToUpper())</span>
+                                    }
+                                    <a asp-action="Details" asp-route-id="@u.Id" class="fw-bold text-decoration-none">@u.Username</a>
+                                    @if (u.IsVip)
+                                    {
+                                        <span class="ms-1" title="VIP">👑</span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="text-muted small">@u.Email</td>
+                            <td><span class="badge @RoleBadge(u.Role)">@u.Role</span></td>
+                            <td>
+                                @if (u.IsBlocked)
+                                {
+                                    <span class="badge bg-danger">Blocked</span>
+                                }
+                                else if (!u.IsEmailVerified)
+                                {
+
+                                    <span class="badge bg-warning text-dark">Not verified</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge bg-success">Active</span>
+                                }
+                            </td>
+                            <td class="text-muted small">@u.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-success" asp-action="Details" asp-route-id="@u.Id"><i class="bi bi-gear me-1"></i>Manage</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="d-flex justify-content-center align-items-center gap-3 my-3">
+        <a class="btn btn-outline-secondary btn-sm @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Search" asp-route-role="@Model.Role" asp-route-status="@Model.Status" asp-route-page="@(Model.Page - 1)"><i class="bi bi-arrow-left me-1"></i>Previous</a>
+        <span class="text-muted small">Page @Model.Page of @Model.TotalPages · @Model.Total user(s)</span>
+        <a class="btn btn-outline-secondary btn-sm @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-q="@Model.Search" asp-route-role="@Model.Role" asp-route-status="@Model.Status" asp-route-page="@(Model.Page + 1)">Next<i class="bi bi-arrow-right ms-1"></i></a>
+    </nav>
+}

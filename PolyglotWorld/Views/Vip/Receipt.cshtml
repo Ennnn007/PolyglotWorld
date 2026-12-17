@@ -1,0 +1,90 @@
+@model VipReceiptViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = T["vip.receipt"];
+    var inv = CultureInfo.InvariantCulture;
+    var s = Model.Sub;
+    var paidAt = (s.PaidAt ?? s.CreatedAt).ToLocalTime();
+}
+
+<style>
+    @@media print {
+        body * { visibility: hidden !important; }
+        #receipt, #receipt * { visibility: visible !important; }
+        #receipt { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: none !important; }
+    }
+</style>
+
+<partial name="_PaymentSteps" model="@(4)" />
+
+<div class="row justify-content-center">
+    <div class="col-lg-6 col-md-9">
+        <div class="text-center mb-3">
+            <div class="display-3">✅</div>
+            <h3 class="mb-0">@T["pay.success"]</h3>
+            <p class="text-muted">@T["pay.thanks"]</p>
+        </div>
+
+        <div class="card pw-card p-4" id="receipt">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h4 class="mb-0">LinguaSphere</h4>
+                    <div class="text-muted small">@T["pay.official"]</div>
+                </div>
+                <span class="badge bg-success fs-6">@T["pay.paidbadge"]</span>
+            </div>
+
+            <div class="row small mb-3">
+                <div class="col-6">
+                    <div class="text-muted">@T["pay.rno"]</div>
+                    <div class="fw-semibold">@Model.ReceiptNo</div>
+                </div>
+                <div class="col-6 text-end">
+                    <div class="text-muted">@T["pay.date"]</div>
+                    <div class="fw-semibold">@paidAt.ToString("dd MMM yyyy, HH:mm")</div>
+                </div>
+                <div class="col-6 mt-2">
+                    <div class="text-muted">@T["pay.billed"]</div>
+                    <div class="fw-semibold">@Model.Username</div>
+                    <div>@Model.Email</div>
+                </div>
+                <div class="col-6 mt-2 text-end">
+                    <div class="text-muted">@T["pay.txn"]</div>
+                    <div class="fw-semibold">@(s.TransactionId ?? "-")</div>
+                </div>
+            </div>
+
+            <table class="table align-middle mb-2">
+                <thead><tr><th>@T["pay.desc"]</th><th class="text-end">@T["pay.amount"]</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            LinguaSphere VIP - @s.PlanName
+                            <div class="text-muted small">@T.Format("pay.to", s.Months, s.StartDate.ToLocalTime().ToString("dd MMM yyyy"), s.EndDate.ToLocalTime().ToString("dd MMM yyyy"))</div>
+                        </td>
+                        <td class="text-end">RM @s.AmountPaid.ToString("0.00", inv)</td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr><th>@T["pay.totalpaid"]</th><th class="text-end fs-5">RM @s.AmountPaid.ToString("0.00", inv)</th></tr>
+                </tfoot>
+            </table>
+
+            <div class="small mb-2">
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["pay.method"]</span><span>@(s.PaymentMethod ?? "-")</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["pay.paidwith"]</span><span>@(s.PaymentDetail ?? "-")</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["vip.col.status"]</span><span class="text-success fw-semibold">@T["pay.ok"]</span></div>
+            </div>
+
+            <hr />
+            <div class="text-muted small text-center">
+                @T["pay.demorcpt"]
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+            <button type="button" class="btn btn-outline-secondary flex-fill" onclick="window.print()"><i class="bi bi-printer me-1"></i>@T["pay.print"]</button>
+            <a class="btn btn-warning flex-fill" asp-action="Index"><i class="bi bi-gem me-1"></i>@T["pay.backvip"]</a>
+        </div>
+    </div>
+</div>

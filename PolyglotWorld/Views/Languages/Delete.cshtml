@@ -1,0 +1,26 @@
+﻿@model Language
+@{
+    ViewData["Title"] = "Delete language";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card pw-card p-4 text-center">
+            <div class="display-4">@Model.FlagEmoji</div>
+            <h3>Delete @Model.Name?</h3>
+            @if (Model.Courses.Any())
+            {
+                <div class="alert alert-warning">This language has <strong>@Model.Courses.Count</strong> course(s), so it cannot be deleted. Deactivate it instead.</div>
+                <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left me-1"></i>Back</a>
+            }
+            else
+            {
+                <p class="text-muted">This cannot be undone.</p>
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>Yes, delete</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+                </form>
+            }
+        </div>
+    </div>
+</div>

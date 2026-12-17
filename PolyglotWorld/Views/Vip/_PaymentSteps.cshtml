@@ -1,0 +1,19 @@
+@model int
+@{
+    var steps = new[] { T["pay.step1"], T["pay.step2"], T["pay.step3"] };
+}
+<div class="d-flex justify-content-center align-items-center gap-2 mb-4 small">
+    @for (var n = 1; n <= steps.Length; n++)
+    {
+        var done = n < Model;
+        var current = n == Model;
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge rounded-pill @(done ? "bg-success" : current ? "bg-warning text-dark" : "bg-secondary")">@(done ? "✓" : n.ToString())</span>
+            <span class="@(current ? "fw-semibold" : "text-muted")">@steps[n - 1]</span>
+        </div>
+        @if (n < steps.Length)
+        {
+            <div class="border-top" style="width:40px"></div>
+        }
+    }
+</div>

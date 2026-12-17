@@ -1,0 +1,104 @@
+﻿@model ReportDetailsViewModel
+@using PolyglotWorld.Services
+@{
+    var r = Model.Report;
+    ViewData["Title"] = "Report #" + r.Id;
+    var pending = r.Status == ReportStatus.Pending;
+    var what = r.Type == ReportTargetType.Post ? "post" : "comment";
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>All reports</a>
+
+<div class="row g-3 my-1">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4 h-100">
+            <div class="d-flex justify-content-between">
+                <h4 class="mb-0">Report #@r.Id</h4>
+                <span class="badge fs-6 @(r.Status == ReportStatus.Pending ? "bg-warning text-dark" : r.Status == ReportStatus.ActionTaken ? "bg-success" : "bg-secondary")">@r.Status</span>
+            </div>
+            <div class="text-muted small mb-3">@r.Type · @TimeText.Ago(r.CreatedAt)</div>
+
+            <dl class="mb-0">
+                <dt>Reported by</dt>
+                <dd><a asp-controller="Profile" asp-action="Details" asp-route-id="@r.ReporterId" class="text-decoration-none">@r.Reporter?.Username</a></dd>
+                <dt>Reason</dt>
+                <dd>@r.Reason</dd>
+                <dt>Details from the reporter</dt>
+                <dd>@(string.IsNullOrWhiteSpace(r.Details) ? "-" : r.Details)</dd>
+                @if (!pending)
+                {
+                    <dt>Reviewed</dt>
+                    <dd>@r.ReviewedBy?.Username · @(r.ReviewedAt.HasValue ? TimeText.Ago(r.ReviewedAt.Value) : "")</dd>
+                    <dt>Admin note</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(r.AdminNote) ? "-" : r.AdminNote)</dd>
+                }
+            </dl>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card pw-card p-4 h-100">
+            <h5>What was reported</h5>
+
+            @if (Model.ContentMissing)
+            {
+                <p class="text-muted">This content no longer exists (it may have been deleted already).</p>
+            }
+            else if (Model.Post != null)
+            {
+                <div class="border rounded-3 p-3 mb-2">
+                    <div class="fw-bold">@Model.Post.Title</div>
+                    <div class="text-muted small mb-2">by @Model.Post.User?.Username · @TimeText.Ago(Model.Post.CreatedAt)</div>
+                    <div style="white-space: pre-line;">@Model.Post.Content</div>
+                    @if (!string.IsNullOrEmpty(Model.Post.ImagePath))
+                    {
+                        <img src="@Model.Post.ImagePath" class="pw-post-img mt-2" alt="Post picture" style="max-height:200px;" />
+                    }
+                </div>
+                <a asp-controller="Community" asp-action="Details" asp-route-id="@Model.Post.Id" class="small text-decoration-none">Open the post</a>
+            }
+            else if (Model.Comment != null)
+            {
+                <div class="border rounded-3 p-3 mb-2">
+                    <div class="text-muted small mb-1">by @Model.Comment.User?.Username · @TimeText.Ago(Model.Comment.CreatedAt)</div>
+                    <div style="white-space: pre-line;">@Model.Comment.Content</div>
+                </div>
+                <a asp-controller="Community" asp-action="Details" asp-route-id="@Model.Comment.PostId" asp-fragment="comments" class="small text-decoration-none">Open the conversation</a>
+            }
+
+            @if (Model.TargetUser != null)
+            {
+                <hr />
+                <div>
+                    <span class="text-muted small">User:</span>
+                    <a asp-controller="Profile" asp-action="Details" asp-route-id="@Model.TargetUser.Id" class="fw-bold text-decoration-none">@Model.TargetUser.Username</a>
+                    <span class="badge @(Model.TargetUser.IsBlocked ? "bg-danger" : "bg-success")">@(Model.TargetUser.IsBlocked ? "Blocked" : "Active")</span>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (pending)
+{
+    <div class="card pw-card p-4 mt-3">
+        <h5>Your decision</h5>
+        <form asp-action="Resolve" asp-route-id="@r.Id" method="post">
+            <label class="form-label">Note (optional, only admins see it)</label>
+            <input type="text" name="note" class="form-control mb-3" maxlength="500" />
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="decision" value="dismiss" class="btn btn-outline-secondary"><i class="bi bi-x-circle me-1"></i>Dismiss (no problem found)</button>
+                <button type="submit" name="decision" value="reviewed" class="btn btn-outline-primary"><i class="bi bi-eye me-1"></i>Mark reviewed</button>
+                @if (r.Type != ReportTargetType.User && !Model.ContentMissing)
+                {
+                    <button type="submit" name="decision" value="remove" class="btn btn-warning" data-confirm="Delete the reported @what?"><i class="bi bi-trash me-1"></i>Remove @what</button>
+                }
+                @if (Model.TargetUser != null && Model.TargetUser.Role != UserRole.Admin && !Model.TargetUser.IsBlocked)
+                {
+                    <button type="submit" name="decision" value="block" class="btn btn-danger" data-confirm="Block this user? They will not be able to log in."><i class="bi bi-slash-circle me-1"></i>Block user</button>
+                }
+            </div>
+        </form>
+    </div>
+}

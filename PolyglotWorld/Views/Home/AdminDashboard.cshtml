@@ -1,0 +1,98 @@
+﻿@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    var total = Math.Max(Model.TotalUsers, 1);
+    var learnerPct = Model.LearnerCount * 100 / total;
+    var educatorPct = Model.EducatorCount * 100 / total;
+    var adminPct = 100 - learnerPct - educatorPct;
+}
+
+<section class="pw-hero-admin text-white rounded-4 p-4 mb-4">
+    <h2 class="mb-1">🛡️ Admin Control Center</h2>
+    <p class="mb-0 opacity-75">Welcome back, @Model.Admin.Username. Here is what is happening on LinguaSphere.</p>
+</section>
+
+<h5 class="pw-section-title mt-0">People</h5>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">👥</div><div class="pw-stat-value">@Model.TotalUsers</div><small class="text-muted">Total users</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🎓</div><div class="pw-stat-value">@Model.LearnerCount</div><small class="text-muted">Learners</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🧑‍🏫</div><div class="pw-stat-value">@Model.EducatorCount</div><small class="text-muted">Educators</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">👑</div><div class="pw-stat-value">@Model.VipCount</div><small class="text-muted">VIP members</small></div></div>
+</div>
+
+<div class="card pw-card p-3 mb-3">
+    <div class="d-flex justify-content-between mb-2">
+        <strong>User roles</strong>
+        <small class="text-muted">@Model.BlockedCount blocked account(s)</small>
+    </div>
+    <div class="progress" style="height: 18px;">
+        <div class="progress-bar bg-success" style="width: @(learnerPct)%">Learners</div>
+        <div class="progress-bar bg-primary" style="width: @(educatorPct)%">Educators</div>
+        <div class="progress-bar bg-danger" style="width: @(adminPct)%">Admins</div>
+    </div>
+</div>
+
+<h5 class="pw-section-title">Content</h5>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🌐</div><div class="pw-stat-value">@Model.LanguageCount</div><small class="text-muted">Languages</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📚</div><div class="pw-stat-value">@Model.PublishedCourseCount / @Model.CourseCount</div><small class="text-muted">Courses published</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📝</div><div class="pw-stat-value">@Model.LessonCount</div><small class="text-muted">Lessons</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">❓</div><div class="pw-stat-value">@Model.QuestionCount</div><small class="text-muted">Quiz questions</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💬</div><div class="pw-stat-value">@Model.PostCount</div><small class="text-muted">Community posts</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🛍️</div><div class="pw-stat-value">@Model.ShopItemCount</div><small class="text-muted">Shop items</small></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card pw-card p-3 h-100">
+            <h5>🆕 Newest members</h5>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+                    <tbody>
+                        @foreach (var u in Model.RecentUsers)
+                        {
+                            <tr>
+                                <td>@u.Username</td>
+                                <td class="text-muted small">@u.Email</td>
+                                <td><span class="badge @(u.Role == UserRole.Admin ? "bg-danger" : u.Role == UserRole.Educator ? "bg-primary" : "bg-success")">@u.Role</span></td>
+                                <td class="text-muted small">@u.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card pw-card p-3 h-100">
+            <h5>🏆 Top learners</h5>
+            <ul class="list-group list-group-flush">
+                @{
+                    var rank = 0;
+                }
+                @foreach (var u in Model.TopLearners)
+                {
+                    rank++;
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <span>@(rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : rank + ".") @u.Username</span>
+                        <span class="text-muted small">Lv @u.Level · @u.Xp XP</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+<h5 class="pw-section-title">Management tools</h5>
+<div class="row g-3">
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="UsersAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">👤</div><strong>Users</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Languages" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🌐</div><strong>Languages</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Courses" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">📚</div><strong>Courses &amp; Lessons</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Community" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">💬</div><strong>Community posts</strong><small class="text-success">Moderate</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="ShopAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🛍️</div><strong>Shop &amp; Rewards</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="VipAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">👑</div><strong>VIP Plans</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="SupportAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🎧</div><strong>Customer Service</strong><small class="text-success">Support desk</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="ReportsAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🚩</div><strong>Reports</strong><small class="text-success">Review</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="StatsAdmin" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">📊</div><strong>Statistics</strong><small class="text-success">Charts</small></div></a></div>
+</div>

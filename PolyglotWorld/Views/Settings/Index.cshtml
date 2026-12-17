@@ -1,0 +1,76 @@
+﻿@model PolyglotWorld.Models.User
+@{
+    ViewData["Title"] = T["nav.settings"];
+}
+
+<h2 class="mb-3"><i class="bi bi-gear me-2"></i>@T["nav.settings"]</h2>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-person-circle me-1"></i>@T["set.account"]</h5>
+            <dl class="mb-3">
+                <dt>@T["label.username"]</dt>
+                <dd>@Model.Username</dd>
+                <dt>@T["label.email"]</dt>
+                <dd>
+                    @Model.Email
+                    @if (Model.IsEmailVerified)
+                    {
+                        <span class="badge bg-success ms-1"><i class="bi bi-patch-check me-1"></i>@T["set.verified"]</span>
+                    }
+                    else
+                    {
+
+                        <span class="badge bg-warning text-dark ms-1">@T["set.notverified"]</span>
+                    }
+                </dd>
+                <dt>@T["set.type"]</dt>
+                <dd>@T["role." + Model.Role.ToString().ToLowerInvariant()]</dd>
+            </dl>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary btn-sm" asp-controller="Profile" asp-action="Edit"><i class="bi bi-pencil-square me-1"></i>@T["prof.edit"]</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Profile" asp-action="ChangePassword"><i class="bi bi-key me-1"></i>@T["prof.changepw"]</a>
+                @if (Model.Role == UserRole.Learner)
+                {
+                    <a class="btn btn-outline-success btn-sm" asp-controller="Onboarding" asp-action="Index"><i class="bi bi-translate me-1"></i>@T["set.mylangs"]</a>
+                    <a class="btn btn-outline-warning btn-sm" asp-controller="Vip" asp-action="Index"><i class="bi bi-gem me-1"></i>VIP</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-shield-lock me-1"></i>@T["set.privacy"]</h5>
+            <ul class="text-muted mb-3">
+                <li>@T["set.p1"]</li>
+                <li>@T["set.p2"]</li>
+                <li>@T["set.p3"]</li>
+            </ul>
+            <h5><i class="bi bi-life-preserver me-1"></i>@T["set.help"]</h5>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Support" asp-action="Index"><i class="bi bi-question-circle me-1"></i>@T["set.helpcenter"]</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Support" asp-action="Create" asp-route-category="Feedback"><i class="bi bi-chat-square-heart me-1"></i>@T["set.feedback"]</a>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Home" asp-action="About"><i class="bi bi-info-circle me-1"></i>@T["nav.about"]</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card pw-card p-3 border border-danger-subtle">
+            <h5 class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>@T["set.danger"]</h5>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="text-muted">@T["set.deletedesc"]</span>
+                @if (Model.Role == UserRole.Admin)
+                {
+                    <span class="small text-muted">@T["set.noadmin"]</span>
+                }
+                else
+                {
+                    <a class="btn btn-outline-danger" asp-action="DeleteAccount"><i class="bi bi-trash me-1"></i>@T["set.deletebtn"]</a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

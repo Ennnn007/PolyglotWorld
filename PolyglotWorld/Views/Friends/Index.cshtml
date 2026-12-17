@@ -1,0 +1,390 @@
+﻿@model FriendsIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Friends";
+    var here = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-people me-2"></i>Friends</h2>
+    @if (!string.IsNullOrEmpty(Model.MyPublicId))
+    {
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small">My ID</span>
+            <span class="badge bg-success fs-6" id="myPublicId">#@Model.MyPublicId</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText('@Model.MyPublicId'); this.innerHTML='<i class=&quot;bi bi-check-lg&quot;></i>';" title="Copy my ID"><i class="bi bi-clipboard"></i></button>
+        </div>
+    }
+</div>
+
+<form method="get" asp-action="Index" class="mb-3">
+    <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" name="q" value="@Model.Query" class="form-control" placeholder="Search by ID or name, e.g. 48213907 or Mia" autocomplete="off" />
+        <button type="submit" class="btn btn-success">Search</button>
+        @if (!string.IsNullOrEmpty(Model.Query))
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-tab="find">Clear</a>
+        }
+    </div>
+</form>
+
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "friends" ? "active" : "")" asp-action="Index" asp-route-tab="friends"><i class="bi bi-people-fill me-1"></i>My friends</a></li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.Tab == "requests" ? "active" : "")" asp-action="Index" asp-route-tab="requests">
+            <i class="bi bi-envelope me-1"></i>Requests
+            @if (Model.Incoming.Any())
+            {
+                <span class="badge rounded-pill bg-danger ms-1">@Model.Incoming.Count</span>
+            }
+        </a>
+    </li>
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "find" ? "active" : "")" asp-action="Index" asp-route-tab="find"><i class="bi bi-person-plus me-1"></i>Find partners</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "blocked" ? "active" : "")" asp-action="Index" asp-route-tab="blocked"><i class="bi bi-slash-circle me-1"></i>Blocked</a></li>
+</ul>
+
+@if (!Model.HasLanguages)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle me-1"></i>Tell us which languages you speak and learn, so we can find the best partners for you.
+        <a class="alert-link ms-1" asp-controller="Onboarding" asp-action="Index">Choose my languages</a>
+    </div>
+}
+
+@* ======================= MY FRIENDS ======================= *@
+@if (Model.Tab == "friends")
+{
+    @if (!Model.Friends.Any())
+    {
+        <div class="card pw-card p-4 text-center text-muted">
+            You have no friends yet.
+            <div class="mt-2"><a class="btn btn-success btn-sm" asp-action="Index" asp-route-tab="find"><i class="bi bi-person-plus me-1"></i>Find language partners</a></div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var f in Model.Friends)
+            {
+                <div class="col-md-6">
+                    <div class="card pw-card p-3 h-100">
+                        <div class="d-flex align-items-center">
+                            <a asp-controller="Profile" asp-action="Details" asp-route-id="@f.User.Id" class="me-3">
+                                @if (!string.IsNullOrEmpty(f.User.ProfilePicturePath))
+                                {
+                                    <img class="pw-avatar-sm" style="width:52px;height:52px;" src="@f.User.ProfilePicturePath" alt="" />
+                                }
+                                else
+                                {
+
+                                    <span class="pw-avatar-sm pw-avatar-sm-initial" style="width:52px;height:52px;font-size:1.3rem;">@(f.User.Username.Substring(0, 1).ToUpper())</span>
+                                }
+                            </a>
+                            <div class="flex-grow-1">
+                                <a asp-controller="Profile" asp-action="Details" asp-route-id="@f.User.Id" class="fw-bold text-decoration-none text-dark">@f.User.Username @(f.User.IsVip ? "👑" : "")</a>
+                                <div class="text-muted small">Level @(f.User.Level + (string.IsNullOrEmpty(f.User.Country) ? "" : " · " + f.User.Country)) · friends since @f.Since.ToLocalTime().ToString("dd MMM yyyy") · ID @f.User.PublicId</div>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            @foreach (var l in f.Languages.Where(x => !x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">🗣️ @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                            @foreach (var l in f.Languages.Where(x => x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">📖 @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                        </div>
+                        <div class="mt-3 d-flex gap-2">
+                            <a class="btn btn-sm btn-outline-success" asp-controller="Profile" asp-action="Details" asp-route-id="@f.User.Id"><i class="bi bi-person-circle me-1"></i>Profile</a>
+                            <a class="btn btn-sm btn-outline-success" asp-controller="Chat" asp-action="With" asp-route-id="@f.User.Id"><i class="bi bi-chat-dots me-1"></i>Message</a>
+                            <form asp-action="Remove" asp-route-id="@f.FriendshipId" method="post" class="ms-auto" data-confirm-title="Remove friend?" data-confirm-ok="Remove" data-confirm="You will no longer be friends. You can add each other again later.">
+                                <input type="hidden" name="returnUrl" value="@here" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-person-dash me-1"></i>Remove</button>
+                            </form>
+                            <form asp-action="Block" asp-route-id="@f.User.Id" method="post" data-confirm-title="Block @f.User.Username?" data-confirm-ok="Block" data-confirm="You will no longer be friends and they cannot message you. You can unblock them later in the Blocked tab.">
+                                <input type="hidden" name="returnUrl" value="@here" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Block this person"><i class="bi bi-slash-circle me-1"></i>Block</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@* ======================= REQUESTS ======================= *@
+@if (Model.Tab == "requests")
+{
+    <div class="card pw-card p-3 mb-3">
+        <h5><i class="bi bi-inbox me-1"></i>Requests for you (@Model.Incoming.Count)</h5>
+        @if (!Model.Incoming.Any())
+        {
+            <p class="text-muted mb-0">No new requests.</p>
+        }
+        @foreach (var r in Model.Incoming)
+        {
+            <div class="d-flex align-items-center border-top py-3">
+                <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.User.Id" class="me-3">
+                    @if (!string.IsNullOrEmpty(r.User.ProfilePicturePath))
+                    {
+                        <img class="pw-avatar-sm" src="@r.User.ProfilePicturePath" alt="" />
+                    }
+                    else
+                    {
+
+                        <span class="pw-avatar-sm pw-avatar-sm-initial">@(r.User.Username.Substring(0, 1).ToUpper())</span>
+                    }
+                </a>
+                <div class="flex-grow-1">
+                    <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.User.Id" class="fw-bold text-decoration-none text-dark">@r.User.Username</a>
+                    <div class="text-muted small">@TimeText.Ago(r.Since)@(string.IsNullOrEmpty(r.User.Country) ? "" : " · " + r.User.Country)</div>
+                </div>
+                <form asp-action="Respond" asp-route-id="@r.FriendshipId" method="post" class="d-flex gap-2">
+                    <input type="hidden" name="returnUrl" value="@here" />
+                    <button type="submit" name="accept" value="true" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Accept</button>
+                    <button type="submit" name="accept" value="false" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1"></i>Decline</button>
+                </form>
+            </div>
+        }
+    </div>
+
+    <div class="card pw-card p-3">
+        <h5><i class="bi bi-send me-1"></i>Requests you sent (@Model.Outgoing.Count)</h5>
+        @if (!Model.Outgoing.Any())
+        {
+            <p class="text-muted mb-0">You have no pending requests.</p>
+        }
+        @foreach (var r in Model.Outgoing)
+        {
+            <div class="d-flex align-items-center border-top py-3">
+                <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.User.Id" class="me-3">
+                    @if (!string.IsNullOrEmpty(r.User.ProfilePicturePath))
+                    {
+                        <img class="pw-avatar-sm" src="@r.User.ProfilePicturePath" alt="" />
+                    }
+                    else
+                    {
+
+                        <span class="pw-avatar-sm pw-avatar-sm-initial">@(r.User.Username.Substring(0, 1).ToUpper())</span>
+                    }
+                </a>
+                <div class="flex-grow-1">
+                    <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.User.Id" class="fw-bold text-decoration-none text-dark">@r.User.Username</a>
+                    <div class="text-muted small">Sent @TimeText.Ago(r.Since) · waiting for an answer</div>
+                </div>
+                <form asp-action="Cancel" asp-route-id="@r.FriendshipId" method="post">
+                    <input type="hidden" name="returnUrl" value="@here" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg me-1"></i>Cancel</button>
+                </form>
+            </div>
+        }
+    </div>
+}
+
+@* ======================= BLOCKED ======================= *@
+@if (Model.Tab == "blocked")
+{
+    <div class="card pw-card p-3">
+        <h5><i class="bi bi-slash-circle me-1"></i>People you blocked (@Model.Blocked.Count)</h5>
+        <p class="text-muted small mb-0">Blocked people cannot send you friend requests or messages, and you do not see each other in Find partners.</p>
+        @if (!Model.Blocked.Any())
+        {
+            <p class="text-muted mt-3 mb-0">You have not blocked anyone.</p>
+        }
+        @foreach (var r in Model.Blocked)
+        {
+            <div class="d-flex align-items-center border-top py-3 mt-3">
+                <span class="me-3">
+                    @if (!string.IsNullOrEmpty(r.User.ProfilePicturePath))
+                    {
+                        <img class="pw-avatar-sm" src="@r.User.ProfilePicturePath" alt="" />
+                    }
+                    else
+                    {
+                        <span class="pw-avatar-sm pw-avatar-sm-initial">@(r.User.Username.Substring(0, 1).ToUpper())</span>
+                    }
+                </span>
+                <div class="flex-grow-1">
+                    <span class="fw-bold">@r.User.Username</span>
+                    <div class="text-muted small">Blocked @TimeText.Ago(r.Since)</div>
+                </div>
+                <form asp-action="Unblock" asp-route-id="@r.User.Id" method="post">
+                    <input type="hidden" name="returnUrl" value="@here" />
+                    <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-unlock me-1"></i>Unblock</button>
+                </form>
+            </div>
+        }
+    </div>
+}
+
+@* ======================= FIND PARTNERS ======================= *@
+@if (Model.Tab == "find" && !string.IsNullOrEmpty(Model.Query))
+{
+    <h5 class="mb-3">Results for "@Model.Query" (@Model.SearchResults.Count)</h5>
+
+    @if (Model.SearchedSelf)
+    {
+        <div class="alert alert-warning d-flex align-items-center mb-3">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            That's you! You cannot add yourself as a friend.
+        </div>
+    }
+
+    @if (!Model.SearchResults.Any() && !Model.SearchedSelf)
+    {
+        <div class="card pw-card p-4 text-center text-muted">
+            No learner found. Check the ID or the spelling of the name and try again.
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var s in Model.SearchResults)
+            {
+                <div class="col-md-6">
+                    <div class="card pw-card p-3 h-100">
+                        <div class="d-flex align-items-center">
+                            <a asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id" class="me-3">
+                                @if (!string.IsNullOrEmpty(s.User.ProfilePicturePath))
+                                {
+                                    <img class="pw-avatar-sm" style="width:52px;height:52px;" src="@s.User.ProfilePicturePath" alt="" />
+                                }
+                                else
+                                {
+                                    <span class="pw-avatar-sm pw-avatar-sm-initial" style="width:52px;height:52px;font-size:1.3rem;">@(s.User.Username.Substring(0, 1).ToUpper())</span>
+                                }
+                            </a>
+                            <div class="flex-grow-1">
+                                <a asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id" class="fw-bold text-decoration-none text-dark">@s.User.Username @(s.User.IsVip ? "👑" : "")</a>
+                                <div class="text-muted small">ID @s.User.PublicId · Level @(s.User.Level + (string.IsNullOrEmpty(s.User.Country) ? "" : " · " + s.User.Country))</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-2">
+                            @foreach (var l in s.Languages.Where(x => !x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">🗣️ @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                            @foreach (var l in s.Languages.Where(x => x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">📖 @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                        </div>
+
+                        <div class="mt-3 d-flex gap-2 align-items-center">
+                            <a class="btn btn-sm btn-outline-success" asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id"><i class="bi bi-person-circle me-1"></i>Profile</a>
+
+                            @if (s.Relation == "friend")
+                            {
+                                <a class="btn btn-sm btn-outline-success ms-auto" asp-controller="Chat" asp-action="With" asp-route-id="@s.User.Id"><i class="bi bi-chat-dots me-1"></i>Message</a>
+                                <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>Friends</span>
+                            }
+                            else if (s.Relation == "sent")
+                            {
+                                <span class="badge bg-secondary ms-auto"><i class="bi bi-hourglass-split me-1"></i>Request sent</span>
+                            }
+                            else if (s.Relation == "received")
+                            {
+                                <form asp-action="Respond" asp-route-id="@s.FriendshipId" method="post" class="ms-auto d-flex gap-2">
+                                    <input type="hidden" name="returnUrl" value="@here" />
+                                    <button type="submit" name="accept" value="true" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Accept</button>
+                                    <button type="submit" name="accept" value="false" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg me-1"></i>Decline</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="SendRequest" asp-route-id="@s.User.Id" method="post" class="ms-auto">
+                                    <input type="hidden" name="returnUrl" value="@here" />
+                                    <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-person-plus me-1"></i>Add friend</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+else if (Model.Tab == "find")
+{
+    <p class="text-muted">The best language partners are first: people who <strong>speak</strong> what you are learning and are <strong>learning</strong> what you speak.</p>
+    @if (!Model.IsVip)
+    {
+        <div class="alert alert-warning py-2 small"><i class="bi bi-gem me-1"></i>You see your top 10 matches. <a class="alert-link" asp-controller="Vip" asp-action="Index">Get VIP</a> to see up to 60.</div>
+    }
+
+    @if (!Model.Suggestions.Any())
+    {
+        <div class="card pw-card p-4 text-center text-muted">No one to suggest right now. Check back when more learners have joined!</div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var s in Model.Suggestions)
+            {
+                <div class="col-md-6">
+                    <div class="card pw-card p-3 h-100">
+                        <div class="d-flex align-items-center">
+                            <a asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id" class="me-3">
+                                @if (!string.IsNullOrEmpty(s.User.ProfilePicturePath))
+                                {
+                                    <img class="pw-avatar-sm" style="width:52px;height:52px;" src="@s.User.ProfilePicturePath" alt="" />
+                                }
+                                else
+                                {
+
+                                    <span class="pw-avatar-sm pw-avatar-sm-initial" style="width:52px;height:52px;font-size:1.3rem;">@(s.User.Username.Substring(0, 1).ToUpper())</span>
+                                }
+                            </a>
+                            <div class="flex-grow-1">
+                                <a asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id" class="fw-bold text-decoration-none text-dark">@s.User.Username @(s.User.IsVip ? "👑" : "")</a>
+                                <div class="text-muted small">ID @s.User.PublicId · Level @(s.User.Level + (string.IsNullOrEmpty(s.User.Country) ? "" : " · " + s.User.Country))</div>
+                            </div>
+                            @if (s.IsExchange)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-arrow-left-right me-1"></i>Language exchange</span>
+                            }
+                        </div>
+
+                        <div class="mt-2 small">
+                            @foreach (var l in s.CanHelpMeWith)
+                            {
+                                <div class="text-success"><i class="bi bi-check-circle me-1"></i>Speaks <strong>@l.Name</strong>, which you are learning</div>
+                            }
+                            @foreach (var l in s.IcanHelpWith)
+                            {
+                                <div class="text-primary"><i class="bi bi-check-circle me-1"></i>Is learning <strong>@l.Name</strong>, which you speak</div>
+                            }
+                            @if (!s.CanHelpMeWith.Any() && !s.IcanHelpWith.Any())
+                            {
+                                <div class="text-muted">No language match yet, but you can still say hello.</div>
+                            }
+                        </div>
+
+                        <div class="mt-2">
+                            @foreach (var l in s.Languages.Where(x => !x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">🗣️ @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                            @foreach (var l in s.Languages.Where(x => x.IsLearning))
+                            {
+                                <span class="pw-lang-chip" style="padding:2px 10px;margin:2px;">📖 @l.Language?.FlagEmoji @l.Language?.Name</span>
+                            }
+                        </div>
+
+                        <div class="mt-3 d-flex gap-2">
+                            <a class="btn btn-sm btn-outline-success" asp-controller="Profile" asp-action="Details" asp-route-id="@s.User.Id"><i class="bi bi-person-circle me-1"></i>Profile</a>
+                            <form asp-action="SendRequest" asp-route-id="@s.User.Id" method="post" class="ms-auto">
+                                <input type="hidden" name="returnUrl" value="@here" />
+                                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-person-plus me-1"></i>Add friend</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}

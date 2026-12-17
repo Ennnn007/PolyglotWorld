@@ -1,0 +1,19 @@
+﻿@model Question
+@{
+    ViewData["Title"] = "Delete question";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card pw-card p-4 text-center">
+            <div class="display-4">🗑️</div>
+            <h3>Delete this question?</h3>
+            <p class="fw-bold">@Model.Text</p>
+            <p class="text-muted">This cannot be undone.</p>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>Yes, delete</button>
+                <a class="btn btn-outline-secondary" asp-controller="Lessons" asp-action="Details" asp-route-id="@Model.LessonId"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>

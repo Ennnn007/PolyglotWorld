@@ -1,0 +1,81 @@
+@model VipVerifyViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = T["pay.vtitle"];
+    var inv = CultureInfo.InvariantCulture;
+}
+
+<partial name="_PaymentSteps" model="@(2)" />
+
+<div class="row justify-content-center">
+    <div class="col-lg-5 col-md-8">
+        <div class="card pw-card p-4">
+            <div class="text-center mb-3">
+                <div class="display-5">🔐</div>
+                <h3 class="mb-1">@T["pay.vh"]</h3>
+                <p class="text-muted mb-0">@Html.Raw(T.Format("pay.sent", "<strong>" + System.Net.WebUtility.HtmlEncode(Model.MaskedEmail) + "</strong>"))</p>
+            </div>
+
+            <div class="border rounded-3 p-3 mb-3 small">
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["pay.merchant"]</span><span>LinguaSphere VIP</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["vip.col.plan"]</span><span>@Model.Plan.Name (@T.Format("pay.months", Model.Plan.Months))</span></div>
+                <div class="d-flex justify-content-between"><span class="text-muted">@T["pay.paywith"]</span><span>@Model.PaymentDetail</span></div>
+                <div class="d-flex justify-content-between fs-6 mt-1"><strong>@T["pay.amount"]</strong><strong>RM @Model.Plan.Price.ToString("0.00", inv)</strong></div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.Error))
+            {
+                <div class="alert alert-danger py-2 small"><i class="bi bi-exclamation-triangle me-1"></i>@Model.Error</div>
+            }
+
+            <form asp-action="Verify" asp-route-id="@Model.Plan.Id" method="post" id="verifyForm" autocomplete="off">
+                <label class="form-label" for="code">@T["pay.code"]</label>
+                <input class="form-control form-control-lg text-center fw-bold" id="code" name="code" inputmode="numeric" maxlength="6" placeholder="000000" style="letter-spacing:.5rem; padding-left:.5rem;" onfocus="this.dataset.ph=this.placeholder;this.placeholder=''" onblur="this.placeholder=this.dataset.ph" autofocus />
+                <button type="submit" class="btn btn-warning btn-lg w-100 mt-3"><i class="bi bi-check2-circle me-1"></i>@T.Format("pay.confirmpay", Model.Plan.Price.ToString("0.00", inv))</button>
+            </form>
+
+            <div class="d-flex justify-content-between mt-3">
+                <form asp-action="Resend" asp-route-id="@Model.Plan.Id" method="post">
+                    <button type="submit" class="btn btn-link p-0">@T["pay.newcode"]</button>
+                </form>
+                <form asp-action="CancelPayment" method="post">
+                    <button type="submit" class="btn btn-link text-danger p-0">@T["pay.cancel"]</button>
+                </form>
+            </div>
+            <div class="text-center text-muted small mt-2">@T["pay.valid10"]</div>
+        </div>
+    </div>
+</div>
+
+<div id="payOverlay" class="d-none" style="position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;">
+    <div class="card pw-card p-4 text-center" style="min-width:300px;">
+        <div class="spinner-border text-warning mx-auto mb-3" style="width:3rem;height:3rem;" role="status"></div>
+        <h5 class="mb-1" id="payOverlayText">@T["pay.v1"]</h5>
+        <div class="text-muted small">@T["pay.wait"]</div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('verifyForm');
+            var code = document.getElementById('code');
+            var overlay = document.getElementById('payOverlay');
+            var overlayText = document.getElementById('payOverlayText');
+            code.addEventListener('input', function () { code.value = code.value.replace(/\D/g, '').slice(0, 6); });
+
+            var sent = false;
+            form.addEventListener('submit', function (e) {
+                if (sent || code.value.length !== 6) return;   // incomplete code: the server shows the error
+                e.preventDefault();
+                sent = true;
+                overlay.classList.remove('d-none');
+                var texts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new[] { T["pay.v1"], T["pay.v2"], T["pay.v3"] }));
+                var i = 0;
+                var timer = setInterval(function () { i = Math.min(i + 1, texts.length - 1); overlayText.textContent = texts[i]; }, 900);
+                setTimeout(function () { clearInterval(timer); form.submit(); }, 2700);
+            });
+            window.addEventListener('pageshow', function () { overlay.classList.add('d-none'); sent = false; });
+        })();
+    </script>
+}

@@ -1,0 +1,173 @@
+﻿@model EditProfileViewModel
+@{
+    ViewData["Title"] = T["prof.edit"];
+    var hasPicture = !string.IsNullOrEmpty(Model.CurrentPicturePath);
+    var initial = string.IsNullOrEmpty(Model.Username) ? "?" : Model.Username.Substring(0, 1).ToUpper();
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3"><i class="bi bi-person-gear me-2"></i>@T["prof.edit"]</h3>
+
+            <form asp-action="Edit" method="post" enctype="multipart/form-data" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+                <!-- picture -->
+                <div class="row align-items-center g-3 mb-3">
+                    <div class="col-md-4 text-center">
+                        <div class="pw-avatar-wrap">
+                            <img id="avatarPreview" class="pw-avatar-img" src="@Model.CurrentPicturePath" alt="Profile picture" style="@(hasPicture ? "" : "display:none;")" />
+                            <div id="avatarInitial" class="pw-avatar-initial" style="@(hasPicture ? "display:none;" : "")">@initial</div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label">@T["pe.picture"]</label>
+                        <input asp-for="ProfilePicture" type="file" accept="image/*" class="form-control" />
+                        <span asp-validation-for="ProfilePicture" class="text-danger small"></span>
+                        <div class="mt-2">
+                            <button type="button" id="btnCamera" class="btn btn-outline-success btn-sm"><i class="bi bi-camera me-1"></i>@T["pe.camera"]</button>
+                        </div>
+                        <div id="cameraBox" class="mt-2" style="display:none;">
+                            <video id="cameraVideo" autoplay playsinline muted class="rounded-3 w-100" style="max-width:360px;"></video>
+                            <div class="mt-2">
+                                <button type="button" id="btnSnap" class="btn btn-success btn-sm"><i class="bi bi-camera-fill me-1"></i>@T["pe.capture"]</button>
+                                <button type="button" id="btnCloseCam" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg me-1"></i>@T["pe.closecam"]</button>
+                            </div>
+                        </div>
+                        <div id="cameraError" class="small text-danger mt-1" style="display:none;"></div>
+                        <canvas id="cameraCanvas" style="display:none;"></canvas>
+                        @if (hasPicture)
+                        {
+                            <div class="form-check mt-2">
+                                <input asp-for="RemovePicture" class="form-check-input" />
+                                <label asp-for="RemovePicture" class="form-check-label">@T["pe.remove"]</label>
+                            </div>
+                        }
+                        <div class="form-text">@T["pe.formats"]</div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Username" class="form-label">@T["label.username"]</label>
+                        <input asp-for="Username" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="Username" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Country" class="form-label">@T["label.country"]</label>
+                        <input asp-for="Country" class="form-control" placeholder="@T["pe.country.ph"]" />
+                        <span asp-validation-for="Country" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Birthday" class="form-label">@T["pe.birthday"]</label>
+                        <input asp-for="Birthday" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <span asp-validation-for="Birthday" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Gender" class="form-label">@T["pe.gender"]</label>
+                        <select asp-for="Gender" class="form-select">
+                            <option value="">@T["pe.notset"]</option>
+                            <option value="Male">@T["pe.male"]</option>
+                            <option value="Female">@T["pe.female"]</option>
+                            <option value="Prefer not to say">@T["pe.noanswer"]</option>
+                        </select>
+                        <span asp-validation-for="Gender" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Bio" class="form-label">@T["pe.bio"]</label>
+                        <textarea asp-for="Bio" class="form-control" rows="3" maxlength="300" placeholder="@T["pe.bio.ph"]"></textarea>
+                        <span asp-validation-for="Bio" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i>@T["pe.save"]</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>@T["common.cancel"]</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var fileInput = document.getElementById('ProfilePicture');
+            var preview = document.getElementById('avatarPreview');
+            var initial = document.getElementById('avatarInitial');
+            var removeBox = document.getElementById('RemovePicture');
+            var cameraBox = document.getElementById('cameraBox');
+            var video = document.getElementById('cameraVideo');
+            var canvas = document.getElementById('cameraCanvas');
+            var errorBox = document.getElementById('cameraError');
+            var stream = null;
+
+            function showPreview(file) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = '';
+                initial.style.display = 'none';
+                if (removeBox) removeBox.checked = false;
+            }
+
+            function stopCamera() {
+                if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+                cameraBox.style.display = 'none';
+            }
+
+            fileInput.addEventListener('change', function () {
+                if (fileInput.files.length) { stopCamera(); showPreview(fileInput.files[0]); }
+            });
+
+            if (removeBox) {
+                removeBox.addEventListener('change', function () {
+                    if (removeBox.checked) {
+                        fileInput.value = '';
+                        preview.style.display = 'none';
+                        initial.style.display = '';
+                    }
+                });
+            }
+
+            // ---- take a photo with the camera ----
+            document.getElementById('btnCamera').addEventListener('click', function () {
+                errorBox.style.display = 'none';
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    errorBox.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["pe.nocam"]));
+                    errorBox.style.display = '';
+                    return;
+                }
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+                    .then(function (s) {
+                        stream = s;
+                        video.srcObject = s;
+                        cameraBox.style.display = '';
+                    })
+                    .catch(function () {
+                        errorBox.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["pe.camerr"]));
+                        errorBox.style.display = '';
+                    });
+            });
+
+            document.getElementById('btnSnap').addEventListener('click', function () {
+                var w = video.videoWidth, h = video.videoHeight;
+                if (!w || !h) return;
+                var size = Math.min(w, h);                       // square crop from the middle
+                canvas.width = 480; canvas.height = 480;
+                canvas.getContext('2d').drawImage(video, (w - size) / 2, (h - size) / 2, size, size, 0, 0, 480, 480);
+                canvas.toBlob(function (blob) {
+                    var file = new File([blob], 'camera.jpg', { type: 'image/jpeg' });
+                    var dt = new DataTransfer();
+                    dt.items.add(file);
+                    fileInput.files = dt.files;                  // goes to the server like a normal upload
+                    showPreview(file);
+                    stopCamera();
+                }, 'image/jpeg', 0.9);
+            });
+
+            document.getElementById('btnCloseCam').addEventListener('click', stopCamera);
+            window.addEventListener('beforeunload', stopCamera);
+        })();
+    </script>
+}

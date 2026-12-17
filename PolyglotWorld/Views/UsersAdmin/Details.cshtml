@@ -1,0 +1,138 @@
+﻿@model UserDetailsViewModel
+@using PolyglotWorld.Services
+@{
+    var u = Model.User;
+    ViewData["Title"] = u.Username;
+    var isAdminAccount = u.Role == UserRole.Admin;
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>All users</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        @if (!string.IsNullOrEmpty(u.ProfilePicturePath))
+        {
+            <img class="pw-avatar-sm" style="width:72px;height:72px;" src="@u.ProfilePicturePath" alt="" />
+        }
+        else
+        {
+
+            <span class="pw-avatar-sm pw-avatar-sm-initial" style="width:72px;height:72px;font-size:2rem;">@(u.Username.Substring(0, 1).ToUpper())</span>
+        }
+
+        <div class="flex-grow-1">
+            <h3 class="mb-1">@u.Username @(u.IsVip ? "👑" : "")</h3>
+            <div class="mb-1">
+                <span class="badge @(u.Role == UserRole.Admin ? "bg-danger" : u.Role == UserRole.Educator ? "bg-primary" : "bg-success")">@u.Role</span>
+                @if (u.IsBlocked)
+                {
+                    <span class="badge bg-danger">Blocked</span>
+                }
+                @if (u.MutedUntil.HasValue && u.MutedUntil.Value > DateTime.UtcNow)
+                {
+                    <span class="badge bg-warning text-dark">Muted until @u.MutedUntil.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</span>
+                }
+                @if (!u.IsEmailVerified)
+                {
+                    <span class="badge bg-warning text-dark">Email not verified</span>
+                }
+                @if (Model.IsSelf)
+                {
+                    <span class="badge bg-secondary">This is you</span>
+                }
+            </div>
+            <div class="text-muted small">@u.Email · joined @u.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")@(string.IsNullOrEmpty(u.Country) ? "" : " · " + u.Country)</div>
+        </div>
+
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Profile" asp-action="Details" asp-route-id="@u.Id"><i class="bi bi-person-circle me-1"></i>Public profile</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">✨</div><div class="pw-stat-value">@u.Xp</div><small class="text-muted">XP (level @u.Level)</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💎</div><div class="pw-stat-value">@u.Gems</div><small class="text-muted">Gems</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🔥</div><div class="pw-stat-value">@u.StreakDays</div><small class="text-muted">Day streak</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">👑</div><div class="pw-stat-value">@(u.IsVip ? (u.VipExpiry.HasValue ? u.VipExpiry.Value.ToLocalTime().ToString("dd MMM yy") : "Yes") : "No")</div><small class="text-muted">VIP @(u.IsVip && u.VipExpiry.HasValue ? "until" : "")</small></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-activity me-1"></i>Activity</h5>
+            <ul class="list-unstyled mb-0">
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Quiz attempts</span><strong>@Model.QuizAttempts</strong></li>
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Posts</span><strong>@Model.Posts</strong></li>
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Comments</span><strong>@Model.Comments</strong></li>
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Friends</span><strong>@Model.Friends</strong></li>
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Courses created</span><strong>@Model.CoursesMade</strong></li>
+                <li class="d-flex justify-content-between border-bottom py-1"><span>Support tickets</span><strong>@Model.Tickets</strong></li>
+                <li class="d-flex justify-content-between py-1"><span>Reports against this user</span><strong class="@(Model.ReportsAgainst > 0 ? "text-danger" : "")">@Model.ReportsAgainst</strong></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-tools me-1"></i>Actions</h5>
+
+            @if (isAdminAccount)
+            {
+                <p class="text-muted mb-0">Administrator accounts are protected: they cannot be blocked, changed or reset here. An admin changes their own password in Settings.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (u.IsBlocked)
+                    {
+                        <form asp-action="SetBlocked" asp-route-id="@u.Id" method="post">
+                            <input type="hidden" name="blocked" value="false" />
+                            <button type="submit" class="btn btn-success"><i class="bi bi-unlock me-1"></i>Unblock</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form asp-action="SetBlocked" asp-route-id="@u.Id" method="post" data-confirm="Block this user? They will be logged out and cannot log in.">
+                            <input type="hidden" name="blocked" value="true" />
+                            <button type="submit" class="btn btn-danger"><i class="bi bi-slash-circle me-1"></i>Block</button>
+                        </form>
+                    }
+
+                    @if (u.BadWordStrikes > 0 || (u.MutedUntil.HasValue && u.MutedUntil.Value > DateTime.UtcNow))
+                    {
+                        <form asp-action="Unmute" asp-route-id="@u.Id" method="post" data-confirm="Remove the mute and reset the bad-word strikes?" data-confirm-style="primary" data-confirm-ok="Yes, continue">
+                            <button type="submit" class="btn btn-outline-warning"><i class="bi bi-volume-up me-1"></i>Unmute (@u.BadWordStrikes strike(s))</button>
+                        </form>
+                    }
+
+                    <form asp-action="ResetPassword" asp-route-id="@u.Id" method="post" data-confirm="Create a new temporary password for this user?" data-confirm-style="primary" data-confirm-ok="Yes, continue">
+                        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-key me-1"></i>New temporary password</button>
+                    </form>
+
+                    @if (!u.IsEmailVerified)
+                    {
+                        <form asp-action="VerifyEmail" asp-route-id="@u.Id" method="post">
+                            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-patch-check me-1"></i>Mark email as verified</button>
+                        </form>
+                    }
+
+                    @if (!u.Email.EndsWith("@deleted.local", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <form asp-action="Delete" asp-route-id="@u.Id" method="post" data-confirm="Delete this account? Their personal details are removed and they can never log in again. This cannot be undone.">
+                            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete account</button>
+                        </form>
+                    }
+                </div>
+
+                <form asp-action="SetRole" asp-route-id="@u.Id" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                    <label class="small text-muted mb-0">Account type:</label>
+                    <select name="role" class="form-select w-auto">
+                        <option value="Learner" selected="@(u.Role == UserRole.Learner)">Learner</option>
+                        <option value="Educator" selected="@(u.Role == UserRole.Educator)">Educator</option>
+                    </select>
+                    <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-arrow-repeat me-1"></i>Change</button>
+                </form>
+                <div class="form-text">After a change the person logs in again on the login page of their new type.</div>
+            }
+        </div>
+    </div>
+</div>

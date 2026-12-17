@@ -1,0 +1,47 @@
+﻿@model LessonPageViewModel
+@{
+    ViewData["Title"] = Model.Lesson.Title;
+    string Icon(QuestionType t) => t switch
+    {
+        QuestionType.Listening => "🎧",
+        QuestionType.Speaking => "🗣️",
+        QuestionType.Writing => "✍️",
+        _ => "✅"
+    };
+}
+
+<a asp-action="Course" asp-route-id="@Model.Lesson.CourseId" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>@Model.Lesson.Course?.Title</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="text-muted small">@T.Format("lesson.no", Model.Lesson.OrderNo)</div>
+    <h2 class="mb-3">@Model.Lesson.Title</h2>
+    @if (!string.IsNullOrWhiteSpace(Model.Lesson.Content))
+    {
+        <p class="notranslate" translate="no" style="white-space: pre-line;">@Model.Lesson.Content</p>
+    }
+    else
+    {
+        <p class="text-muted">@T["lesson.ready"]</p>
+    }
+</div>
+
+<div class="card pw-card p-4">
+    <h5>@T["quiz.title"]</h5>
+    <p class="text-muted mb-2">
+        @T.Format("quiz.count", Model.QuestionCount)
+        @foreach (var kv in Model.TypeCounts)
+        {
+            <span class="badge bg-light text-dark border me-1">@Icon(kv.Key) @(T["type." + kv.Key]) × @kv.Value</span>
+        }
+    </p>
+    <p class="small text-muted">
+        @Html.Raw(T.Format("lesson.rules", "<strong>" + (Model.IsVip ? T["lesson.unlimited"] : Model.Hearts.ToString()) + "</strong>"))
+        @if (Model.BestPercent.HasValue)
+        {
+            <span> @Html.Raw(T.Format("lesson.best", "<strong>" + Model.BestPercent + "</strong>"))</span>
+        }
+    </p>
+    <div>
+        <a class="btn btn-success btn-lg" asp-action="Quiz" asp-route-lessonId="@Model.Lesson.Id"><i class="bi bi-play-fill me-1"></i>@T["lesson.start"]</a>
+    </div>
+</div>

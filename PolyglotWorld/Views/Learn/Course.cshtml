@@ -1,0 +1,46 @@
+﻿@model LearnCourseViewModel
+@{
+    ViewData["Title"] = Model.Course.Title;
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>@T["course.all"]</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="text-muted">@Model.Course.Language?.FlagEmoji @Model.Course.Language?.Name · @T["level." + Model.Course.Level]</div>
+    <h2 class="mb-1">@Model.Course.Title</h2>
+    <p class="text-muted">@Model.Course.Description</p>
+    <div class="progress" style="height: 10px;"><div class="progress-bar bg-success" style="width: @(Model.Percent)%"></div></div>
+    <small class="text-muted">@T.Format("course.complete", Model.Percent)</small>
+</div>
+
+@if (!Model.Lessons.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">@T["course.nolessons"]</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var r in Model.Lessons)
+        {
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3"
+               asp-action="Lesson" asp-route-id="@r.Lesson.Id">
+                <div>
+                    <span class="me-2">@(r.Passed ? "✅" : "▶️")</span>
+                    <strong>@r.Lesson.OrderNo. @r.Lesson.Title</strong>
+                    <div class="text-muted small ms-4">@T.Format("course.questions", r.QuestionCount)</div>
+                </div>
+                <span>
+                    @if (r.BestPercent.HasValue)
+                    {
+                        <span class="badge @(r.Passed ? "bg-success" : "bg-warning text-dark")">@T.Format("course.best", r.BestPercent)</span>
+                    }
+                    else
+                    {
+
+                        <span class="badge bg-light text-muted border">@T["course.new"]</span>
+                    }
+                </span>
+            </a>
+        }
+    </div>
+}

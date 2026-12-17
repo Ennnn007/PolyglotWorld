@@ -1,0 +1,58 @@
+﻿@model VipPlanFormViewModel
+@{
+    var editing = Model.Id != 0;
+    ViewData["Title"] = editing ? "Edit VIP plan" : "Add VIP plan";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3">@ViewData["Title"]</h3>
+            <form asp-action="@(editing ? "EditPlan" : "CreatePlan")" asp-route-id="@(editing ? Model.Id : (int?)null)" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                <input type="hidden" asp-for="Id" />
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" placeholder="e.g. Monthly" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="SortOrder" class="form-label"></label>
+                        <input asp-for="SortOrder" type="number" min="0" class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Months" class="form-label"></label>
+                        <input asp-for="Months" type="number" min="1" max="36" class="form-control" />
+                        <span asp-validation-for="Months" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Price" class="form-label"></label>
+                        <input asp-for="Price" class="form-control" />
+                        <span asp-validation-for="Price" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Description" class="form-label"></label>
+                        <input asp-for="Description" class="form-control" placeholder="Shown on the plan card" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="IsActive" class="form-check-input" />
+                            <label asp-for="IsActive" class="form-check-label"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i>Save</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

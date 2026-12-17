@@ -1,0 +1,62 @@
+﻿@model TicketDetailsViewModel
+@using PolyglotWorld.Services
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = "Ticket #" + t.Id;
+    string Badge(TicketStatus s) => s switch { TicketStatus.Open => "bg-warning text-dark", TicketStatus.InProgress => "bg-info text-dark", TicketStatus.Resolved => "bg-success", _ => "bg-secondary" };
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Support desk</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="text-muted small">Ticket #@t.Id · @t.Category · @TimeText.Ago(t.CreatedAt)</div>
+            <h4 class="mb-1">@t.Subject</h4>
+            @if (t.Rating.HasValue)
+    {
+        <div class="mt-1 text-warning" title="@t.Rating / 5">
+            @for (var i = 1; i <= 5; i++) { <i class="bi @(i <= t.Rating ? "bi-star-fill" : "bi-star")"></i> }
+            <span class="text-muted small ms-1">@t.Rating / 5</span>
+        </div>
+    }
+            <div>From <a asp-controller="Profile" asp-action="Details" asp-route-id="@t.UserId" class="fw-bold text-decoration-none">@t.User?.Username</a> <span class="text-muted small">(@t.User?.Email)</span></div>
+        </div>
+        <span class="badge fs-6 align-self-start @Badge(t.Status)">@t.Status</span>
+    </div>
+    <hr />
+    <div style="white-space: pre-line;">@t.Message</div>
+</div>
+
+@foreach (var r in Model.Replies)
+{
+    <div class="pw-msg-row @(r.IsStaff ? "pw-msg-mine" : "pw-msg-theirs")">
+        <div class="pw-bubble @(r.IsStaff ? "pw-bubble-mine" : "pw-bubble-theirs")" style="max-width:85%;">
+            <div class="small fw-bold mb-1">@(r.IsStaff ? "Support team (" + r.User?.Username + ")" : r.User?.Username)</div>
+            <div>@r.Content</div>
+            <div class="pw-bubble-time">@TimeText.Ago(r.CreatedAt)</div>
+        </div>
+    </div>
+}
+
+<div class="card pw-card p-3 mt-3">
+    <form asp-action="Reply" asp-route-id="@t.Id" method="post">
+        <label class="form-label">Reply to @t.User?.Username</label>
+        <textarea name="content" class="form-control mb-2" rows="3" maxlength="1000" placeholder="Write your answer..."></textarea>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <select name="status" class="form-select w-auto">
+                <option value="InProgress">Then mark: In progress</option>
+                <option value="Resolved">Then mark: Resolved</option>
+                <option value="Open">Then mark: Open</option>
+            </select>
+            <button type="submit" class="btn btn-success"><i class="bi bi-send-fill me-1"></i>Send reply</button>
+        </div>
+    </form>
+    <hr />
+    <form asp-action="SetStatus" asp-route-id="@t.Id" method="post" class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="text-muted small">Change status only:</span>
+        <button type="submit" name="status" value="Resolved" class="btn btn-sm btn-outline-success"><i class="bi bi-check2-circle me-1"></i>Resolved</button>
+        <button type="submit" name="status" value="Closed" class="btn btn-sm btn-outline-secondary"><i class="bi bi-lock me-1"></i>Close</button>
+        <button type="submit" name="status" value="Open" class="btn btn-sm btn-outline-warning"><i class="bi bi-arrow-counterclockwise me-1"></i>Reopen</button>
+    </form>
+</div>

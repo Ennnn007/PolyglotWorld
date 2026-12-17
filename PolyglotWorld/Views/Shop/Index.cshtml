@@ -1,0 +1,84 @@
+﻿@model ShopIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = T["nav.shop"];
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-bag-heart me-2"></i>@T["nav.shop"]</h2>
+    <div class="fs-5">
+        <span class="badge bg-light text-dark border">💎 @Model.Gems</span>
+        <span class="badge bg-light text-dark border">❤️ @(Model.IsVip ? "∞" : Model.Hearts.ToString())</span>
+    </div>
+</div>
+
+@if (!Model.Items.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">@T["shop.empty"]</div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        @foreach (var c in Model.Items)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card pw-card p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="display-6">@ShopIcons.Emoji(c.Item.ItemType)</span>
+                        @if (c.Owned > 0 && c.Item.ItemType != ShopItemType.ExtraHeart)
+                        {
+                            <span class="badge bg-success">@T.Format("shop.owned", c.Owned)</span>
+                        }
+                    </div>
+                    <h5 class="mt-2 mb-1">@c.Item.Name</h5>
+                    <div class="text-muted small mb-1">@ShopIcons.Label(c.Item.ItemType)</div>
+                    <p class="text-muted flex-grow-1">@c.Item.Description</p>
+
+                    <form asp-action="Buy" asp-route-id="@c.Item.Id" method="post">
+                        <button type="submit" class="btn btn-success w-100" disabled="@(!c.CanBuy)">
+                            <i class="bi bi-bag-plus me-1"></i>@T.Format("shop.buy", c.Item.GemPrice + " 💎")
+                        </button>
+                    </form>
+                    @* this line always takes the same space, so every Buy button stays at the same height *@
+                    <div class="small text-danger mt-1 text-center" style="min-height:1.5rem;">@(c.CanBuy ? "" : c.Reason)</div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card pw-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center"><h5 class="mb-0"><i class="bi bi-backpack2 me-1"></i>@T["shop.myitems"]</h5><a asp-controller="Profile" asp-action="Index" class="small text-decoration-none"><i class="bi bi-person-circle me-1"></i>@T["shop.viewprofile"]</a></div>
+            @if (!Model.Inventory.Any())
+            {
+                <p class="text-muted mb-0">@T["shop.noitems"]</p>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var x in Model.Inventory)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>@ShopIcons.Emoji(x.ShopItem!.ItemType) @x.ShopItem.Name</span>
+                            <span class="badge bg-light text-dark border">× @x.Quantity</span>
+                        </li>
+                    }
+                </ul>
+                <div class="small text-muted mt-2">@T["shop.auto"]</div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-gem me-1"></i>@T["shop.earn"]</h5>
+            <ul class="mb-0 text-muted">
+                <li>💎 @Html.Raw(T["shop.e1"])</li>
+                <li>💎 @Html.Raw(T["shop.e2"])</li>
+                <li>✨ @T["shop.e3"]</li>
+                <li>🔥 @T["shop.e4"]</li>
+            </ul>
+        </div>
+    </div>
+</div>

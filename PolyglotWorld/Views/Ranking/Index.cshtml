@@ -1,0 +1,135 @@
+﻿@model RankingViewModel
+@{
+    ViewData["Title"] = T["nav.ranking"];
+    var periodLabel = Model.Period == "week" ? T["rank.week"] : Model.Period == "month" ? T["rank.month"] : T["rank.all"];
+    periodLabel = periodLabel.ToLowerInvariant();
+    string Medal(int rank) => rank == 1 ? "🥇" : rank == 2 ? "🥈" : rank == 3 ? "🥉" : "#" + rank;
+    var scope = Model.LanguageName == null ? "" : " · " + Model.LanguageName;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-trophy me-2"></i>@T["nav.ranking"]</h2>
+    <span class="text-muted small">@T.Format("rank.learners", Model.Participants, periodLabel + scope)</span>
+</div>
+
+<!-- period -->
+<ul class="nav nav-pills mb-2">
+    <li class="nav-item"><a class="nav-link @(Model.Period == "week" ? "active" : "")" asp-action="Index" asp-route-period="week" asp-route-languageId="@Model.LanguageId">@T["rank.week"]</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Period == "month" ? "active" : "")" asp-action="Index" asp-route-period="month" asp-route-languageId="@Model.LanguageId">@T["rank.month"]</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Period == "all" ? "active" : "")" asp-action="Index" asp-route-period="all" asp-route-languageId="@Model.LanguageId">@T["rank.all"]</a></li>
+</ul>
+
+<!-- language -->
+<div class="mb-3">
+    <a class="pw-lang-chip text-decoration-none @(Model.LanguageId == null ? "fw-bold border border-success" : "text-dark")" asp-action="Index" asp-route-period="@Model.Period">🌐 @T["rank.alllang"]</a>
+    @foreach (var l in Model.Languages)
+    {
+        <a class="pw-lang-chip text-decoration-none @(Model.LanguageId == l.Id ? "fw-bold border border-success" : "text-dark")"
+           asp-action="Index" asp-route-period="@Model.Period" asp-route-languageId="@l.Id">@l.FlagEmoji @l.Name</a>
+    }
+</div>
+
+<!-- my place -->
+@if (Model.IsLearner)
+{
+    @if (Model.Me != null)
+    {
+        <div class="card pw-card p-3 mb-3 pw-me">
+            <div class="d-flex justify-content-between align-items-center">
+                <div><i class="bi bi-person-check me-1"></i>@T["rank.yourplace"] <strong class="fs-5">@Medal(Model.Me.Rank)</strong></div>
+                <div><strong>@Model.Me.Xp XP</strong> <span class="text-muted small">@periodLabel</span></div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <i class="bi bi-lightbulb me-1"></i>@T.Format("rank.noxp", periodLabel + scope)
+            <a class="alert-link ms-1" asp-controller="Learn" asp-action="Index">@T["rank.start"]</a>
+        </div>
+    }
+}
+
+@if (!Model.Rows.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">@T["rank.empty"]</div>
+}
+else
+{
+    <!-- top 3: podium, the 1st place is in the middle and a little higher -->
+    <style>
+        .pw-podium .pw-podium-1 { border: 2px solid #f5b301; box-shadow: 0 6px 18px rgba(245, 179, 1, 0.35); padding-top: 1.6rem !important; padding-bottom: 1.6rem !important; }
+        .pw-podium .pw-podium-1 .pw-medal { font-size: 3.2rem; line-height: 1.1; }
+        .pw-podium .pw-podium-2, .pw-podium .pw-podium-3 { margin-bottom: 0; }
+        .pw-podium .pw-medal { font-size: 2.2rem; line-height: 1.1; }
+    </style>
+    <div class="row g-3 mb-3 justify-content-center align-items-end pw-podium">
+        @foreach (var r in Model.Rows.Take(3).Select((row, i) => new { Row = row, Index = i }))
+        {
+            var first = r.Index == 0;
+            var size = first ? 96 : 72;
+            // phone: 1st, 2nd, 3rd from top to bottom. wide screen: 2nd | 1st | 3rd
+            var order = r.Index == 0 ? "order-1 order-md-2" : r.Index == 1 ? "order-2 order-md-1" : "order-3 order-md-3";
+            <div class="col-md-4 @order">
+                <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.Row.User.Id" class="text-decoration-none text-dark">
+                    <div class="card pw-card pw-link text-center p-3 pw-podium-@(r.Index + 1) @(r.Row.User.Id == Model.CurrentUserId ? "pw-me" : "")">
+                        <div class="pw-medal">@Medal(r.Row.Rank)</div>
+                        <div class="pw-avatar-wrap mb-2" style="width:@(size)px;height:@(size)px;">
+                            @if (!string.IsNullOrEmpty(r.Row.User.ProfilePicturePath))
+                            {
+                                <img class="pw-avatar-img" src="@r.Row.User.ProfilePicturePath" alt="@r.Row.User.Username" />
+                            }
+                            else
+                            {
+                                <div class="pw-avatar-initial" style="font-size:@(first ? "2.4" : "1.8")rem;">@(r.Row.User.Username.Substring(0, 1).ToUpper())</div>
+                            }
+                        </div>
+                        <strong class="@(first ? "fs-5" : "")">@r.Row.User.Username @(r.Row.User.IsVip ? "👑" : "")</strong>
+                        <div class="text-muted small">@r.Row.Xp XP</div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+
+    <!-- full list -->
+    <div class="card pw-card p-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th style="width:70px;">@T["rank.col.rank"]</th><th>@T["rank.col.learner"]</th><th>@T["rank.col.level"]</th><th>🔥 @T["rank.col.streak"]</th><th class="text-end">XP</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr class="@(r.User.Id == Model.CurrentUserId ? "pw-me" : "")">
+                            <td class="fw-bold">@Medal(r.Rank)</td>
+                            <td>
+                                <a asp-controller="Profile" asp-action="Details" asp-route-id="@r.User.Id" class="text-decoration-none text-dark d-flex align-items-center">
+                                    @if (!string.IsNullOrEmpty(r.User.ProfilePicturePath))
+                                    {
+                                        <img class="pw-avatar-sm me-2" src="@r.User.ProfilePicturePath" alt="" />
+                                    }
+                                    else
+                                    {
+
+                                        <span class="pw-avatar-sm pw-avatar-sm-initial me-2">@(r.User.Username.Substring(0, 1).ToUpper())</span>
+                                    }
+                                    <span>
+                                        <strong>@r.User.Username</strong> @(r.User.IsVip ? "👑" : "") @(r.User.Id == Model.CurrentUserId ? T["rank.you"] : "")
+                                        @if (!string.IsNullOrEmpty(r.User.Country))
+                                        {
+                                            <span class="text-muted small d-block">@r.User.Country</span>
+                                        }
+                                    </span>
+                                </a>
+                            </td>
+                            <td>@r.User.Level</td>
+                            <td>@r.User.StreakDays</td>
+                            <td class="text-end fw-bold">@r.Xp</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="small text-muted mt-2">@T.Format("rank.showing", Model.Rows.Count)</div>
+    </div>
+}

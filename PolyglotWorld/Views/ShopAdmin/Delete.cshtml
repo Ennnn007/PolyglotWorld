@@ -1,0 +1,28 @@
+﻿@model ShopItem
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Delete shop item";
+    var purchases = (int)(ViewData["PurchaseCount"] ?? 0);
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card pw-card p-4 text-center">
+            <div class="display-4">@ShopIcons.Emoji(Model.ItemType)</div>
+            <h3>Delete "@Model.Name"?</h3>
+            @if (purchases > 0)
+            {
+                <div class="alert alert-warning">This item was bought <strong>@purchases</strong> time(s), so it cannot be deleted. Hide it instead.</div>
+                <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left me-1"></i>Back</a>
+            }
+            else
+            {
+                <p class="text-muted">This cannot be undone.</p>
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>Yes, delete</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+                </form>
+            }
+        </div>
+    </div>
+</div>

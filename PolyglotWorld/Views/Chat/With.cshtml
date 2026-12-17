@@ -1,0 +1,443 @@
+﻿@model ChatViewModel
+@{
+    ViewData["Title"] = "Chat with " + Model.Friend.Username;
+    DateTime? lastDay = null;
+    var chatUrl = Url.Action("With", "Chat", new { id = Model.Friend.Id }) ?? "/";
+    var inboxUrl = Url.Action("Index", "Chat") ?? "/";
+    var sinceTicks = DateTime.UtcNow.AddSeconds(-5).Ticks;   // the page asks "what changed since now?"
+}
+
+<style>
+    /* the message area fits its content and only scrolls when it gets long */
+    .pw-chat-box {
+        height: auto;
+        min-height: 120px;
+        max-height: 55vh;
+    }
+
+    /* WhatsApp-style bubbles: small, tight, the time sits at the end of the text */
+    .pw-msg-row {
+        margin: 3px 0;
+    }
+
+    .pw-bubble {
+        max-width: 75%;
+        padding: 6px 9px 5px 10px;
+        border-radius: 10px;
+        font-size: 0.92rem;
+        line-height: 1.35;
+        white-space: normal; /* was pre-line: it turned the blank space in the HTML into empty lines */
+        overflow-wrap: anywhere;
+        box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+    }
+
+        .pw-bubble::after {
+            content: "";
+            display: block;
+            clear: both;
+        }
+
+    .pw-bubble-mine {
+        border-bottom-right-radius: 3px;
+    }
+
+    .pw-bubble-theirs {
+        border-bottom-left-radius: 3px;
+    }
+
+    .pw-bubble-text {
+        white-space: pre-wrap;
+    }
+    /* keeps the new lines the user typed */
+    .pw-bubble-time {
+        float: right;
+        margin: 6px 0 -3px 10px;
+        font-size: 0.66rem;
+        opacity: 0.65;
+        text-align: right;
+    }
+
+    /* small edit / delete buttons next to a bubble (shown when the mouse is over the message) */
+    .pw-msg-row {
+        align-items: center;
+    }
+
+    .pw-msg-actions {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin: 0 6px;
+        opacity: 0;
+        transition: opacity 0.15s;
+    }
+
+    .pw-msg-row:hover .pw-msg-actions,
+    .pw-msg-actions:focus-within {
+        opacity: 1;
+    }
+
+    @@media (hover: none) {
+        .pw-msg-actions {
+            opacity: 0.7;
+        }
+    }
+
+    .pw-msg-act {
+        border: 0;
+        background: transparent;
+        padding: 2px 5px;
+        border-radius: 6px;
+        color: var(--bs-secondary-color, #6c757d);
+        line-height: 1;
+    }
+
+        .pw-msg-act:hover {
+            background: rgba(0, 0, 0, 0.08);
+            color: var(--bs-body-color, #000);
+        }
+
+        .pw-msg-act.danger:hover {
+            color: #dc3545;
+        }
+
+    .pw-deleted {
+        font-style: italic;
+        opacity: 0.75;
+    }
+
+    .pw-edit-area {
+        min-width: min(280px, 60vw);
+    }
+
+    /* the input grows with the text, like the Claude chat box */
+    .pw-chat-input {
+        resize: none;
+        overflow-y: auto;
+        max-height: 150px;
+        line-height: 1.4;
+    }
+</style>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+
+        <div class="d-flex align-items-center mb-2">
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary me-3"><i class="bi bi-arrow-left me-1"></i>Back</a>
+            <a asp-controller="Profile" asp-action="Details" asp-route-id="@Model.Friend.Id" class="d-flex align-items-center text-decoration-none text-dark">
+                @if (!string.IsNullOrEmpty(Model.Friend.ProfilePicturePath))
+                {
+                    <img class="pw-avatar-sm me-2" src="@Model.Friend.ProfilePicturePath" alt="" />
+                }
+                else
+                {
+
+                    <span class="pw-avatar-sm pw-avatar-sm-initial me-2">@(Model.Friend.Username.Substring(0, 1).ToUpper())</span>
+                }
+                <strong class="fs-5">@Model.Friend.Username</strong>
+            </a>
+            <form asp-controller="Calls" asp-action="StartWithFriend" method="post" class="ms-auto d-flex gap-1">
+                <input type="hidden" name="friendId" value="@Model.Friend.Id" />
+                <button type="submit" name="type" value="Voice" class="btn btn-sm btn-outline-success" title="Start a voice call"><i class="bi bi-telephone-fill"></i></button>
+                <button type="submit" name="type" value="Video" class="btn btn-sm btn-success" title="Start a video call"><i class="bi bi-camera-video-fill"></i></button>
+            </form>
+
+            <div class="dropdown ms-2">
+                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More options"><i class="bi bi-three-dots-vertical"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item" asp-controller="Reports" asp-action="Create" asp-route-type="User" asp-route-id="@Model.Friend.Id" asp-route-returnUrl="@chatUrl"><i class="bi bi-flag me-2"></i>Report @Model.Friend.Username</a>
+                    </li>
+                    <li>
+                        <form asp-controller="Friends" asp-action="Block" asp-route-id="@Model.Friend.Id" method="post" data-confirm-title="Block @Model.Friend.Username?" data-confirm-ok="Block" data-confirm="You will no longer be friends and they cannot message you. You can unblock them later in Friends &gt; Blocked.">
+                            <input type="hidden" name="returnUrl" value="@inboxUrl" />
+                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-slash-circle me-2"></i>Block @Model.Friend.Username</button>
+                        </form>
+                    </li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li>
+                        <form asp-action="DeleteChat" asp-route-id="@Model.Friend.Id" method="post" data-confirm-title="Delete this chat?" data-confirm-ok="Delete chat" data-confirm="All messages disappear for you only. Your friend keeps their copy.">
+                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Delete chat</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card pw-card p-3">
+            <div id="chatBox" class="pw-chat-box" data-last="@Model.LastId">
+                @if (!Model.Messages.Any())
+                {
+                    <div id="chatEmpty" class="text-center text-muted my-4">No messages yet. Say hello! 👋</div>
+                }
+
+                @foreach (var m in Model.Messages)
+                {
+                    var local = m.SentAt.ToLocalTime();
+                    if (lastDay != local.Date)
+                    {
+                        lastDay = local.Date;
+                        <div class="text-center text-muted small my-2">@local.ToString("dd MMM yyyy")</div>
+                    }
+                    var mine = m.SenderId == Model.CurrentUserId;
+                    <div class="pw-msg-row @(mine ? "pw-msg-mine" : "pw-msg-theirs")" data-id="@m.Id" data-mine="@(mine ? "1" : "0")">
+                        @if (mine && !m.IsDeleted)
+                        {
+                            <div class="pw-msg-actions">
+                                <button type="button" class="pw-msg-act js-edit" title="Edit message"><i class="bi bi-pencil"></i></button>
+                                <button type="button" class="pw-msg-act danger js-delete" title="Delete for everyone"><i class="bi bi-trash"></i></button>
+                            </div>
+                        }
+                        <div class="pw-bubble @(mine ? "pw-bubble-mine" : "pw-bubble-theirs")">
+                            @if (m.IsDeleted)
+                            {
+                                <span class="pw-bubble-text pw-deleted"><i class="bi bi-slash-circle me-1"></i>This message was deleted</span><span class="pw-bubble-time"><span class="pw-edited"></span>@local.ToString("HH:mm")</span>
+                            }
+                            else
+                            {
+                                <span class="pw-bubble-text">@m.Content</span><span class="pw-bubble-time"><span class="pw-edited">@(m.EditedAt != null ? "edited " : "")</span>@local.ToString("HH:mm")</span>
+                            }
+                        </div>
+                        @if (!mine)
+                        {
+                            <div class="pw-msg-actions">
+                                <button type="button" class="pw-msg-act danger js-delete" title="Delete for me"><i class="bi bi-trash"></i></button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <form id="chatForm" asp-action="Send" asp-route-id="@Model.Friend.Id" method="post" class="d-flex align-items-end gap-2 mt-3">
+                <textarea id="chatInput" name="content" rows="1" class="form-control pw-chat-input" maxlength="1000" placeholder="Type a message... (Enter to send, Shift+Enter for a new line)" autocomplete="off" autofocus></textarea>
+                <button type="submit" class="btn btn-success" title="Send"><i class="bi bi-send-fill"></i></button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // grow / shrink the input box with the text; Enter sends, Shift+Enter makes a new line
+        (function () {
+            var input = document.getElementById('chatInput');
+            var form = document.getElementById('chatForm');
+            var maxHeight = 150;
+
+            function fit() {
+                input.style.height = 'auto';
+                input.style.height = Math.min(input.scrollHeight, maxHeight) + 'px';
+            }
+            input.addEventListener('input', fit);
+            input.addEventListener('keydown', function (e) {
+                // isComposing: pressing Enter to confirm Chinese / Japanese typing must not send
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+                    e.preventDefault();
+                    if (input.value.trim()) form.requestSubmit();
+                }
+            });
+            fit();
+        })();
+    </script>
+    <script>
+        (function () {
+            var box = document.getElementById('chatBox');
+            var pollUrl = '@Url.Action("Poll", "Chat", new { id = Model.Friend.Id })';
+            var editUrl = '@Url.Action("EditMessage", "Chat")';
+            var deleteUrl = '@Url.Action("DeleteMessage", "Chat")';
+            var lastId = parseInt(box.getAttribute('data-last') || '0', 10);
+            var since = '@sinceTicks';
+            var tokenInput = document.querySelector('#chatForm input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+
+            function scrollDown() { box.scrollTop = box.scrollHeight; }
+            scrollDown();
+
+            // ---------- small helpers ----------
+            function post(url, data) {
+                var fd = new FormData();
+                fd.append('__RequestVerificationToken', token);
+                Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+                return fetch(url, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json(); });
+            }
+
+            function findRow(id) { return box.querySelector('.pw-msg-row[data-id="' + id + '"]'); }
+
+            // shows the new text / the "deleted" note of a message that is already on the page
+            function applyState(row, s) {
+                var bubble = row.querySelector('.pw-bubble');
+                var textEl = bubble.querySelector('.pw-bubble-text');
+                var edited = bubble.querySelector('.pw-edited');
+                var editArea = bubble.querySelector('.pw-edit-area');
+                if (editArea) editArea.remove();
+                textEl.style.display = '';
+                bubble.querySelector('.pw-bubble-time').style.display = '';
+
+                if (s.deleted) {
+                    textEl.classList.add('pw-deleted');
+                    textEl.innerHTML = '<i class="bi bi-slash-circle me-1"></i>This message was deleted';
+                    if (edited) edited.textContent = '';
+                    var acts = row.querySelector('.pw-msg-actions');
+                    if (acts && row.getAttribute('data-mine') === '1') acts.remove();
+                } else {
+                    textEl.textContent = s.text;           // textContent keeps the message safe
+                    if (edited) edited.textContent = s.edited ? 'edited ' : '';
+                }
+            }
+
+            function makeActions(deleteTitle) {
+                var wrap = document.createElement('div');
+                wrap.className = 'pw-msg-actions';
+                var del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'pw-msg-act danger js-delete';
+                del.title = deleteTitle;
+                del.innerHTML = '<i class="bi bi-trash"></i>';
+                wrap.appendChild(del);
+                return wrap;
+            }
+
+            // ---------- a new message from my friend ----------
+            function addBubble(item) {
+                var empty = document.getElementById('chatEmpty');
+                if (empty) empty.remove();
+
+                var row = document.createElement('div');
+                row.className = 'pw-msg-row pw-msg-theirs';
+                row.setAttribute('data-id', item.id);
+                row.setAttribute('data-mine', '0');
+                var bubble = document.createElement('div');
+                bubble.className = 'pw-bubble pw-bubble-theirs';
+                var text = document.createElement('span');
+                text.className = 'pw-bubble-text';
+                var time = document.createElement('span');
+                time.className = 'pw-bubble-time';
+                var edited = document.createElement('span');
+                edited.className = 'pw-edited';
+                time.appendChild(edited);
+                time.appendChild(document.createTextNode(item.time));
+                bubble.appendChild(text);
+                bubble.appendChild(time);
+                row.appendChild(bubble);
+                row.appendChild(makeActions('Delete for me'));
+                box.appendChild(row);
+                applyState(row, item);
+            }
+
+            // ---------- edit one of my messages ----------
+            function startEdit(row, id) {
+                var bubble = row.querySelector('.pw-bubble');
+                if (bubble.querySelector('.pw-edit-area')) return;
+                var textEl = bubble.querySelector('.pw-bubble-text');
+                var timeEl = bubble.querySelector('.pw-bubble-time');
+
+                var wrap = document.createElement('div');
+                wrap.className = 'pw-edit-area';
+                var ta = document.createElement('textarea');
+                ta.className = 'form-control form-control-sm';
+                ta.rows = 2;
+                ta.maxLength = 1000;
+                ta.value = textEl.textContent;
+                var bar = document.createElement('div');
+                bar.className = 'd-flex justify-content-end gap-1 mt-1';
+                var cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.className = 'btn btn-sm btn-light';
+                cancel.textContent = 'Cancel';
+                var save = document.createElement('button');
+                save.type = 'button';
+                save.className = 'btn btn-sm btn-success';
+                save.textContent = 'Save';
+                bar.appendChild(cancel);
+                bar.appendChild(save);
+                wrap.appendChild(ta);
+                wrap.appendChild(bar);
+
+                textEl.style.display = 'none';
+                timeEl.style.display = 'none';
+                bubble.appendChild(wrap);
+                ta.focus();
+
+                function close() {
+                    wrap.remove();
+                    textEl.style.display = '';
+                    timeEl.style.display = '';
+                }
+
+                function doSave() {
+                    var value = ta.value.trim();
+                    if (!value) { alert('A message cannot be empty. Use Delete if you want to remove it.'); return; }
+                    save.disabled = true;
+                    post(editUrl, { id: id, content: value })
+                        .then(function (res) {
+                            save.disabled = false;
+                            if (!res.ok) { alert(res.error || 'The message could not be edited.'); return; }
+                            applyState(row, { text: res.text, edited: res.edited, deleted: false });
+                            if (res.warning) alert(res.warning);
+                        })
+                        .catch(function () { save.disabled = false; alert('The message could not be edited. Please try again.'); });
+                }
+
+                cancel.addEventListener('click', close);
+                save.addEventListener('click', doSave);
+                ta.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') { close(); }
+                    // isComposing: Enter that confirms Chinese / Japanese typing must not save
+                    else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); doSave(); }
+                });
+            }
+
+            // ---------- delete one message ----------
+            function deleteMessage(row, id) {
+                var mine = row.getAttribute('data-mine') === '1';
+                var question = mine
+                    ? 'It will be removed for you and for your friend. This cannot be undone.'
+                    : 'It disappears for you only. The other person will still see it.';
+                pwConfirm({ title: mine ? 'Delete message?' : 'Delete message for you?', message: question, okText: 'Delete', style: 'danger' })
+                    .then(function (ok) {
+                        if (!ok) return;
+                        post(deleteUrl, { id: id })
+                            .then(function (res) {
+                                if (!res.ok) { alert(res.error || 'The message could not be deleted.'); return; }
+                                if (mine) applyState(row, { deleted: true });
+                                else row.remove();
+                            })
+                            .catch(function () { alert('The message could not be deleted. Please try again.'); });
+                    });
+            }
+
+            // one click handler for all edit / delete buttons (also the ones added later by the polling)
+            box.addEventListener('click', function (e) {
+                var btn = e.target.closest('button');
+                if (!btn) return;
+                var row = btn.closest('.pw-msg-row');
+                if (!row) return;
+                var id = row.getAttribute('data-id');
+                if (btn.classList.contains('js-edit')) startEdit(row, id);
+                else if (btn.classList.contains('js-delete')) deleteMessage(row, id);
+            });
+
+            // ---------- ask the server every 4 seconds: new messages, edits and deletions from my friend ----------
+            setInterval(function () {
+                fetch(pollUrl + '?after=' + lastId + '&since=' + since, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (!data) return;
+                        since = String(data.now);
+
+                        (data.updates || []).forEach(function (u) {
+                            var row = findRow(u.id);
+                            if (row) applyState(row, u);
+                        });
+
+                        var items = data.items || [];
+                        if (!items.length) return;
+                        var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+                        items.forEach(function (item) { addBubble(item); lastId = Math.max(lastId, item.id); });
+                        if (nearBottom) scrollDown();
+                    })
+                    .catch(function () { /* try again next time */ });
+            }, 4000);
+        })();
+    </script>
+}

@@ -1,0 +1,42 @@
+﻿@model EmailLoginVerifyViewModel
+@{
+    ViewData["Title"] = "Enter your code";
+    var role = Model.Role;
+    var cardClass = role == "admin" ? "pw-login-admin" : role == "educator" ? "pw-login-educator" : "pw-login-learner";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card pw-card @cardClass p-4">
+            <div class="text-center mb-3">
+                <div class="display-5">📨</div>
+                <h3 class="mb-1">Enter your code</h3>
+                <small class="text-muted">If <strong>@Model.Email</strong> has an account, we sent a 6-digit code to it. It works for 10 minutes.</small>
+            </div>
+
+            <form asp-action="EmailLoginVerify" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                <input type="hidden" asp-for="Email" />
+                <input type="hidden" asp-for="Role" />
+
+                <div class="mb-3">
+                    <label asp-for="Code" class="form-label"></label>
+                    <input asp-for="Code" class="form-control form-control-lg text-center fw-bold" style="letter-spacing:.5rem; padding-left:.5rem;" onfocus="this.dataset.ph=this.placeholder;this.placeholder=''" onblur="this.placeholder=this.dataset.ph" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" autofocus />
+                    <span asp-validation-for="Code" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-box-arrow-in-right me-1"></i>Login</button>
+            </form>
+
+            <form asp-action="EmailLogin" method="post" class="text-center mt-3">
+                <input type="hidden" name="Email" value="@Model.Email" />
+                <input type="hidden" name="Role" value="@Model.Role" />
+                <button type="submit" class="btn btn-link btn-sm text-decoration-none"><i class="bi bi-arrow-repeat me-1"></i>Send a new code</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

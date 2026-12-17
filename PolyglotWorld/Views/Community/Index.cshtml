@@ -1,0 +1,115 @@
+﻿@model CommunityIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Community";
+    var here = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-chat-heart me-2"></i>Community</h2>
+    <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New post</a>
+</div>
+
+<form method="get" asp-action="Index" class="card pw-card p-3 mb-3">
+    <input type="hidden" name="sort" value="@Model.Sort" />
+    <div class="row g-2">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" value="@Model.Search" class="form-control" placeholder="Search posts by keyword (title or text)" autocomplete="off" />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="languageId" class="form-select" onchange="this.form.submit()">
+                <option value="">All languages</option>
+                @foreach (var l in Model.Languages)
+                {
+                    <option value="@l.Id" selected="@(l.Id == Model.LanguageId)">@l.FlagEmoji @l.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-grid d-md-flex gap-2">
+            <button type="submit" class="btn btn-success"><i class="bi bi-search me-1"></i>Search</button>
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-sort="@Model.Sort"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
+        </div>
+    </div>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.Search))
+{
+    <p class="text-muted">@Model.TotalPosts post(s) found for "<strong>@Model.Search</strong>"</p>
+}
+
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Sort == "new" ? "active" : "")" asp-action="Index" asp-route-sort="new" asp-route-q="@Model.Search" asp-route-languageId="@Model.LanguageId"><i class="bi bi-clock me-1"></i>Newest</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Sort == "popular" ? "active" : "")" asp-action="Index" asp-route-sort="popular" asp-route-q="@Model.Search" asp-route-languageId="@Model.LanguageId"><i class="bi bi-fire me-1"></i>Popular</a></li>
+</ul>
+
+@if (!Model.Posts.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">
+        No posts found. Be the first to share a tip or ask a question!
+        <div class="mt-2"><a class="btn btn-success btn-sm" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New post</a></div>
+    </div>
+}
+
+@foreach (var c in Model.Posts)
+{
+    var p = c.Post;
+    var excerpt = p.Content.Length > 240 ? p.Content.Substring(0, 240) + "..." : p.Content;
+    <div class="card pw-card p-3 mb-3">
+        <div class="d-flex align-items-center mb-2">
+            <a asp-controller="Profile" asp-action="Details" asp-route-id="@p.UserId" class="d-flex align-items-center text-decoration-none text-dark">
+                @if (!string.IsNullOrEmpty(p.User?.ProfilePicturePath))
+                {
+                    <img class="pw-avatar-sm me-2" src="@p.User?.ProfilePicturePath" alt="" />
+                }
+                else
+                {
+
+                    <span class="pw-avatar-sm pw-avatar-sm-initial me-2">@((p.User?.Username ?? "?").Substring(0, 1).ToUpper())</span>
+                }
+                <strong>@p.User?.Username</strong>
+            </a>
+            @if (p.User?.Role == UserRole.Educator)
+            {
+                <span class="badge bg-primary ms-2">Educator</span>
+            }
+            @if (p.User?.Role == UserRole.Admin)
+            {
+                <span class="badge bg-danger ms-2">Admin</span>
+            }
+            <span class="text-muted small ms-2">· @TimeText.Ago(p.CreatedAt)</span>
+            @if (p.Language != null)
+            {
+                <span class="pw-lang-chip ms-auto" style="margin:0;padding:2px 10px;">@p.Language.FlagEmoji @p.Language.Name</span>
+            }
+        </div>
+
+        <h5 class="mb-1"><a asp-action="Details" asp-route-id="@p.Id" class="text-decoration-none text-dark">@p.Title</a></h5>
+        <p class="text-muted mb-2" style="white-space: pre-line;">@excerpt</p>
+
+        @if (!string.IsNullOrEmpty(p.ImagePath))
+        {
+            <a asp-action="Details" asp-route-id="@p.Id"><img src="@p.ImagePath" class="pw-post-img mb-2" alt="Post picture" /></a>
+        }
+
+        <div class="d-flex align-items-center gap-2">
+            <form asp-action="ToggleLike" asp-route-id="@p.Id" method="post" class="d-inline">
+                <input type="hidden" name="returnUrl" value="@here" />
+                <button type="submit" class="btn btn-sm @(c.LikedByMe ? "btn-danger" : "btn-outline-danger")"><i class="bi @(c.LikedByMe ? "bi-heart-fill" : "bi-heart") me-1"></i>@c.Likes</button>
+            </form>
+            <a asp-action="Details" asp-route-id="@p.Id" asp-fragment="comments" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chat-dots me-1"></i>@c.Comments</a>
+            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-outline-success ms-auto">Read more<i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+    </div>
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="d-flex justify-content-center align-items-center gap-3 my-3">
+        <a class="btn btn-outline-secondary btn-sm @(Model.Page <= 1 ? "disabled" : "")" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-q="@Model.Search" asp-route-languageId="@Model.LanguageId" asp-route-page="@(Model.Page - 1)"><i class="bi bi-arrow-left me-1"></i>Previous</a>
+        <span class="text-muted small">Page @Model.Page of @Model.TotalPages · @Model.TotalPosts post(s)</span>
+        <a class="btn btn-outline-secondary btn-sm @(Model.Page >= Model.TotalPages ? "disabled" : "")" asp-action="Index" asp-route-sort="@Model.Sort" asp-route-q="@Model.Search" asp-route-languageId="@Model.LanguageId" asp-route-page="@(Model.Page + 1)">Next<i class="bi bi-arrow-right ms-1"></i></a>
+    </nav>
+}

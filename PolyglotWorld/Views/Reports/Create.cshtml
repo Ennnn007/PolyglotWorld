@@ -1,0 +1,53 @@
+﻿@model ReportFormViewModel
+@{
+    ViewData["Title"] = "Report";
+    string ReasonText(ReportReason r) => r switch
+    {
+        ReportReason.Spam => "Spam or advertising",
+        ReportReason.Harassment => "Bullying or harassment",
+        ReportReason.Inappropriate => "Inappropriate or offensive",
+        ReportReason.Scam => "Scam or fake information",
+        _ => "Something else"
+    };
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3"><i class="bi bi-flag me-2"></i>Report</h3>
+
+            <div class="alert alert-light border"><small class="text-muted d-block">You are reporting:</small>@Model.TargetSummary</div>
+
+            <form asp-action="Create" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                <input type="hidden" asp-for="Type" />
+                <input type="hidden" asp-for="TargetId" />
+                <input type="hidden" asp-for="ReturnUrl" />
+
+                <label class="form-label">@Html.DisplayNameFor(m => m.Reason)</label>
+                @foreach (var reason in Enum.GetValues<ReportReason>())
+                {
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="radio" name="Reason" id="reason@((int)reason)" value="@reason" checked="@(Model.Reason == reason)" />
+                        <label class="form-check-label" for="reason@((int)reason)">@ReasonText(reason)</label>
+                    </div>
+                }
+
+                <div class="mt-3">
+                    <label asp-for="Details" class="form-label"></label>
+                    <textarea asp-for="Details" class="form-control" rows="3" maxlength="500"></textarea>
+                    <span asp-validation-for="Details" class="text-danger small"></span>
+                </div>
+
+                <p class="small text-muted mt-3">Reports are private. Our team reviews every report and may remove content or block accounts that break the rules.</p>
+
+                <button type="submit" class="btn btn-danger"><i class="bi bi-flag-fill me-1"></i>Send report</button>
+                <a class="btn btn-outline-secondary" href="javascript:history.back()"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

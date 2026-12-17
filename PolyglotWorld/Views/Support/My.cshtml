@@ -1,0 +1,31 @@
+﻿@model List<SupportTicket>
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "My tickets";
+    string Badge(TicketStatus s) => s switch { TicketStatus.Open => "bg-warning text-dark", TicketStatus.InProgress => "bg-info text-dark", TicketStatus.Resolved => "bg-success", _ => "bg-secondary" };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0"><i class="bi bi-inboxes me-2"></i>My tickets</h2>
+    <a class="btn btn-success" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New message</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">You have not contacted support yet. Check the <a asp-action="Index">help center</a> first, or send us a message.</div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var t in Model)
+        {
+            <a class="list-group-item list-group-item-action py-3" asp-action="Ticket" asp-route-id="@t.Id">
+                <div class="d-flex justify-content-between">
+                    <strong>#@t.Id · @t.Subject</strong>
+                    <span class="badge @Badge(t.Status)">@t.Status</span>
+                </div>
+                <div class="text-muted small">@t.Category@(t.Rating.HasValue ? " · " + new string('★', t.Rating.Value) + new string('☆', 5 - t.Rating.Value) : "") · updated @TimeText.Ago(t.UpdatedAt) · @t.Replies.Count @(t.Replies.Count == 1 ? "reply" : "replies")</div>
+            </a>
+        }
+    </div>
+}

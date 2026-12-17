@@ -1,0 +1,96 @@
+﻿@model TicketFormViewModel
+@{
+    ViewData["Title"] = "Contact support";
+}
+
+<style>
+    .pw-stars { display: inline-flex; flex-direction: row-reverse; gap: .2rem; position: relative; }
+    .pw-stars input[type=radio] { position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; appearance: none; -webkit-appearance: none; pointer-events: none; }
+    .pw-stars label { font-size: 2.2rem; line-height: 1; cursor: pointer; transition: color .12s, transform .12s; margin: 0; }
+    .pw-stars label i { color: #cbd5e1 !important; transition: color .12s; }
+    .pw-stars label:hover i,
+    .pw-stars label:hover ~ label i,
+    .pw-stars input:checked ~ label i { color: #f5b301 !important; }
+    .pw-stars label:hover { transform: scale(1.12); }
+    .pw-stars input:focus-visible + label { outline: 2px solid #1E7BD3; outline-offset: 2px; border-radius: 4px; }
+</style>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3"><i class="bi bi-headset me-2"></i>Contact support</h3>
+
+            <form asp-action="Create" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+                <label class="form-label">@Html.DisplayNameFor(m => m.Category)</label>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <input type="radio" class="btn-check" name="Category" value="Enquiry" id="cat0" checked="@(Model.Category == TicketCategory.Enquiry)" />
+                        <label class="btn btn-outline-success w-100" for="cat0"><i class="bi bi-question-circle me-1"></i>Question</label>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="radio" class="btn-check" name="Category" value="Problem" id="cat1" checked="@(Model.Category == TicketCategory.Problem)" />
+                        <label class="btn btn-outline-danger w-100" for="cat1"><i class="bi bi-bug me-1"></i>Problem</label>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="radio" class="btn-check" name="Category" value="Feedback" id="cat2" checked="@(Model.Category == TicketCategory.Feedback)" />
+                        <label class="btn btn-outline-primary w-100" for="cat2"><i class="bi bi-chat-square-heart me-1"></i>Feedback</label>
+                    </div>
+                </div>
+
+                <div class="mb-3" id="ratingBox" style="display:none;">
+                    <label class="form-label">@Html.DisplayNameFor(m => m.Rating)</label>
+                    <div class="pw-stars" role="radiogroup" aria-label="Rating">
+                        @for (var i = 5; i >= 1; i--)
+                        {
+                            <input type="radio" name="Rating" id="star@(i)" value="@i" checked="@(Model.Rating == i)" />
+                            <label for="star@(i)" title="@i / 5"><i class="bi bi-star-fill"></i></label>
+                        }
+                    </div>
+                    <div class="small text-muted mt-1" id="ratingHint">Tap a star to rate us.</div>
+                    <span asp-validation-for="Rating" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Subject" class="form-label"></label>
+                    <input asp-for="Subject" class="form-control" placeholder="Short summary" />
+                    <span asp-validation-for="Subject" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Message" class="form-label"></label>
+                    <textarea asp-for="Message" class="form-control" rows="6" maxlength="2000" placeholder="Tell us what happened or what you would like to know"></textarea>
+                    <span asp-validation-for="Message" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success"><i class="bi bi-send-fill me-1"></i>Send</button>
+                <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var box = document.getElementById('ratingBox');
+            var hint = document.getElementById('ratingHint');
+            var msg = ['', 'Very bad', 'Bad', 'Okay', 'Good', 'Excellent'];
+            function sync() {
+                var cat = document.querySelector('input[name="Category"]:checked');
+                var isFeedback = cat && cat.value === 'Feedback';
+                box.style.display = isFeedback ? '' : 'none';
+                // a hidden rating must not be sent for questions / problems
+                box.querySelectorAll('input').forEach(function (r) { r.disabled = !isFeedback; });
+            }
+            function showHint() {
+                var r = box.querySelector('input:checked');
+                hint.textContent = r ? msg[r.value] + ' (' + r.value + '/5)' : 'Tap a star to rate us.';
+            }
+            document.querySelectorAll('input[name="Category"]').forEach(function (r) { r.addEventListener('change', sync); });
+            box.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', showHint); });
+            sync(); showHint();
+        })();
+    </script>
+}

@@ -1,0 +1,738 @@
+﻿@model StatsViewModel
+@using System.Globalization
+@{
+    Layout = null;
+    var inv = CultureInfo.InvariantCulture;
+
+    // ===== company details printed on the report: change them here =====
+    var companyName = "LinguaSphere";
+    var companyTagline = "Multilingual Learning Platform";
+    var companyAddress = "";    // for example: "12 Jalan Contoh, 83000 Batu Pahat, Johor"
+    var companyContact = "";    // for example: "support@yourcompany.com | +60 12-345 6789"
+    var logoUrl = "/images/logo.png";   // your logo (wwwroot/images/logo.png). Empty = the globe icon
+
+    var cur = Model.Monthly[Model.Monthly.Count - 1];
+    var avgPerPurchase = cur.Purchases == 0 ? 0m : cur.Revenue / cur.Purchases;
+    var maxCourse = Model.TopCourses.Any() ? Model.TopCourses.Max(c => c.Count) : 1;
+
+    string Arrow(string trend) => trend == "up" ? "▲" : trend == "down" ? "▼" : "–";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@companyName - Monthly Platform Status Report - @Model.MonthLabel</title>
+    <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            html, body {
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                font-family: "Segoe UI", Arial, sans-serif;
+                background: #e9edf1;
+                color: #222;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            /* ---------- toolbar (screen only) ---------- */
+            .rp-toolbar {
+                position: sticky;
+                top: 0;
+                z-index: 10;
+                background: #fff;
+                border-bottom: 1px solid #d5dbe0;
+                padding: 10px 16px;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+                .rp-toolbar .group {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 8px;
+                    align-items: center;
+                }
+
+                .rp-toolbar a, .rp-toolbar button, .rp-toolbar input {
+                    font: inherit;
+                    font-size: 14px;
+                    padding: 6px 12px;
+                    border: 1px solid #b8c2cb;
+                    border-radius: 6px;
+                    background: #fff;
+                    color: #222;
+                    text-decoration: none;
+                    cursor: pointer;
+                }
+
+                .rp-toolbar .primary {
+                    background: #5f8fba;
+                    border-color: #5f8fba;
+                    color: #fff;
+                    font-weight: 600;
+                }
+
+                .rp-toolbar .hint {
+                    font-size: 12px;
+                    color: #6b7780;
+                }
+
+            /* ---------- paper ---------- */
+            .rp-page {
+                position: relative;
+                width: 210mm;
+                height: 296mm;
+                margin: 18px auto;
+                background: #fff;
+                overflow: hidden;
+                box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+                break-after: page;
+                page-break-after: always;
+            }
+
+                .rp-page.rp-last {
+                    break-after: auto;
+                    page-break-after: auto;
+                }
+
+            /* ---------- page 1: banner ---------- */
+            .rp-banner {
+                position: relative;
+                height: 290px;
+            }
+
+                .rp-banner svg {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                }
+
+            .rp-title-wrap {
+                position: absolute;
+                left: 34px;
+                top: 30px;
+                width: 300px;
+                color: #fff;
+            }
+
+            .rp-title {
+                font-size: 33px;
+                font-weight: 800;
+                line-height: 1.12;
+                margin: 0 0 12px;
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+            }
+
+            .rp-desc {
+                font-size: 11.5px;
+                line-height: 1.42;
+                margin: 0;
+            }
+
+            .rp-logo {
+                position: absolute;
+                right: 30px;
+                top: 26px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                background: rgba(255, 255, 255, 0.93);
+                border-radius: 40px;
+                padding: 6px 20px 6px 6px;
+            }
+
+                .rp-logo .mark {
+                    width: 52px;
+                    height: 52px;
+                    border-radius: 50%;
+                    background: #fff;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 24px;
+                    color: #fff;
+                    overflow: hidden;
+                }
+
+                    .rp-logo .mark img {
+                        width: 100%;
+                        height: 100%;
+                        object-fit: contain;
+                        padding: 3px;
+                    }
+
+                .rp-logo .name {
+                    font-weight: 800;
+                    font-size: 17px;
+                    color: #0b3d5c;
+                }
+
+            /* ---------- page 1: sections ---------- */
+            .rp-body {
+                padding: 8px 36px 0;
+            }
+
+            .rp-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                column-gap: 28px;
+                row-gap: 14px;
+            }
+
+            .rp-sec {
+                min-width: 0;
+            }
+
+            .rp-pill {
+                display: block;
+                color: #fff;
+                font-weight: 700;
+                font-size: 14px;
+                padding: 6px 18px;
+                border-radius: 12px;
+                margin-bottom: 8px;
+                box-shadow: 5px 0 0 #d4d4d4;
+            }
+
+                .rp-pill.dark {
+                    background: #0d0d0d;
+                }
+
+                .rp-pill.blue {
+                    background: linear-gradient(90deg, #0a9be0, #0b86c8);
+                }
+
+            .rp-list {
+                margin: 0;
+                padding-left: 22px;
+                font-size: 12.5px;
+                line-height: 1.75;
+            }
+
+            .rp-chart {
+                position: relative;
+                height: 148px;
+            }
+
+            .rp-card {
+                border: 1px solid #e3e8ec;
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+                padding: 4px 0;
+            }
+
+            .rp-course {
+                padding: 4px 12px 0;
+            }
+
+                .rp-course .top {
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 12.5px;
+                    gap: 8px;
+                }
+
+                    .rp-course .top span {
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                        white-space: nowrap;
+                    }
+
+                .rp-course .bar {
+                    height: 6px;
+                    margin-top: 3px;
+                }
+
+                    .rp-course .bar i {
+                        display: block;
+                        height: 6px;
+                        background: #9ee0ff;
+                    }
+
+            .rp-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+
+                .rp-table th, .rp-table td {
+                    padding: 4px 10px;
+                    border-bottom: 1px solid #e3e8ec;
+                    text-align: left;
+                }
+
+                .rp-table th {
+                    background: #eaf6fd;
+                    font-weight: 700;
+                }
+
+                .rp-table .num {
+                    text-align: right;
+                }
+
+                .rp-table tr.hl td {
+                    background: #f1f1f1;
+                    font-weight: 700;
+                }
+
+                .rp-table tr.sel td {
+                    background: #e2f4ff;
+                    font-weight: 700;
+                }
+
+            .rp-muted {
+                color: #777;
+                font-size: 12px;
+                padding: 8px 12px;
+            }
+
+            /* ---------- page 2 ---------- */
+            .rp-strip {
+                height: 58px;
+                background: linear-gradient(90deg, #8bb4d7, #3f6d9a);
+                border-bottom: 5px solid #0d0d0d;
+                color: #fff;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 36px;
+            }
+
+                .rp-strip .co {
+                    font-size: 20px;
+                    font-weight: 800;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+
+                .rp-strip .co .lg {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 50%;
+                    background: #fff;
+                    object-fit: contain;
+                    padding: 3px;
+                }
+
+                .rp-strip .ti {
+                    font-size: 12px;
+                    text-align: right;
+                    line-height: 1.35;
+                }
+
+            .rp-body2 {
+                padding: 14px 36px 0;
+            }
+
+                .rp-body2 .rp-sec {
+                    margin-bottom: 12px;
+                }
+
+            .rp-sign {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                column-gap: 40px;
+                margin-top: 14px;
+            }
+
+                .rp-sign .line {
+                    border-top: 1px solid #000;
+                    margin-top: 46px;
+                    padding-top: 3px;
+                    font-size: 11.5px;
+                }
+
+            .rp-end {
+                font-size: 10px;
+                color: #666;
+                text-align: center;
+                margin-top: 12px;
+            }
+
+            .rp-footer {
+                position: absolute;
+                left: 36px;
+                right: 36px;
+                bottom: 14px;
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                font-size: 10px;
+                color: #666;
+                border-top: 1px solid #cfd6dc;
+                padding-top: 5px;
+            }
+
+            @@page {
+                size: A4;
+                margin: 0;
+            }
+
+            @@media print {
+                body {
+                    background: #fff;
+                }
+
+                .rp-toolbar {
+                    display: none !important;
+                }
+
+                .rp-page {
+                    margin: 0;
+                    box-shadow: none;
+                }
+            }
+    </style>
+</head>
+<body>
+
+    <!-- ================= toolbar (not printed) ================= -->
+    <div class="rp-toolbar">
+        <div class="group">
+            <a asp-action="Index" asp-route-month="@Model.MonthValue">&larr; Statistics</a>
+            <a asp-action="Report" asp-route-month="@Model.PrevMonthValue" title="Previous month">&lsaquo;</a>
+            <form method="get" asp-action="Report" style="margin:0">
+                <input type="month" name="month" value="@Model.MonthValue" max="@Model.MaxMonthValue" onchange="this.form.submit()" />
+            </form>
+            @if (Model.NextMonthValue != null)
+            {
+                <a asp-action="Report" asp-route-month="@Model.NextMonthValue" title="Next month">&rsaquo;</a>
+            }
+            <a asp-action="Report">This month</a>
+        </div>
+        <div class="group">
+            <span class="hint">Paper: A4. Tip: in the print window, choose "Save as PDF" to keep a copy.</span>
+            <button type="button" class="primary" onclick="window.print()">🖨 Print / Save as PDF</button>
+        </div>
+    </div>
+
+    <!-- ======================================================= PAGE 1 ======================================================= -->
+    <div class="rp-page">
+        <div class="rp-banner">
+            <svg viewBox="0 0 794 290" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="gPhoto" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3c4d0" /><stop offset="1" stop-color="#e8eef3" /></linearGradient>
+                    <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bb4d7" /><stop offset="1" stop-color="#3f6d9a" /></linearGradient>
+                </defs>
+                <rect width="794" height="290" fill="url(#gPhoto)" />
+                <circle cx="650" cy="30" r="95" fill="#ffffff" opacity="0.25" />
+                <circle cx="735" cy="135" r="62" fill="#ffffff" opacity="0.2" />
+                <path d="M0 175 C 160 120, 300 250, 480 170 S 700 120 794 158 L794 290 L0 290 Z" fill="#c5d8e9" />
+                <path d="M0 205 C 160 150, 300 280, 480 200 S 700 150 794 188 L794 290 L0 290 Z" fill="#0c0c0c" />
+                <path d="M0 268 C 150 285, 300 245, 480 268 S 700 288 794 258 L794 290 L0 290 Z" fill="#ffffff" />
+                <circle cx="120" cy="92" r="272" fill="url(#gBlue)" />
+            </svg>
+
+            <div class="rp-title-wrap">
+                <h1 class="rp-title">Monthly Platform Status Report</h1>
+                <p class="rp-desc">
+                    This report highlights the monthly status of @companyName for <strong>@Model.MonthLabel</strong>:
+                    new registrations, learning activity, top courses, VIP revenue and the situation of the platform.
+                </p>
+            </div>
+
+            <div class="rp-logo">
+                <div class="mark">
+                    @if (!string.IsNullOrWhiteSpace(logoUrl))
+                    {
+                        <img src="@logoUrl" alt="" />
+                    }
+                    else
+                    {
+
+                        <span>🌐</span>
+                    }
+                </div>
+                <div class="name">@companyName</div>
+            </div>
+        </div>
+
+        <div class="rp-body">
+            <div class="rp-grid">
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Company Overview</span>
+                    <ul class="rp-list">
+                        <li>Company Name : @companyName</li>
+                        @if (!string.IsNullOrWhiteSpace(companyAddress))
+                        {
+                            <li>Headquarter Address : @companyAddress</li>
+                        }
+                        else
+                        {
+                            <li>Platform : @companyTagline</li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(companyContact))
+                        {
+                            <li>Contact : @companyContact</li>
+                        }
+                        <li>Reporting period : @Model.MonthLabel</li>
+                        <li>Registered users : @Model.TotalUsersAtEnd.ToString("N0", inv)</li>
+                        <li>Active VIP members : @Model.VipMembersNow</li>
+                    </ul>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Team</span>
+                    <ul class="rp-list">
+                        @foreach (var a in Model.Admins)
+                        {
+                            <li>Administrator – @a</li>
+                        }
+                        <li>Educators – @Model.EducatorsCount</li>
+                        <li>Learners – @Model.LearnersCount</li>
+                        <li>Prepared by – @Model.GeneratedBy</li>
+                    </ul>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill blue">Monthly User Acquisition</span>
+                    <div class="rp-chart"><canvas id="chAcq"></canvas></div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill blue">Top Courses (@Model.MonthLabel)</span>
+                    <div class="rp-card">
+                        @if (!Model.TopCourses.Any())
+                        {
+                            <div class="rp-muted">No quizzes were taken in this month.</div>
+                        }
+                        @foreach (var c in Model.TopCourses)
+                        {
+                            <div class="rp-course">
+                                <div class="top"><span>@c.Name</span><b>@c.Count.ToString("N0", inv)</b></div>
+                                <div class="bar"><i style="width:@((c.Count * 100 / maxCourse).ToString(inv))%"></i></div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">VIP Revenue (RM)</span>
+                    <div class="rp-chart"><canvas id="chRevenue"></canvas></div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Engagement (Last 3 Months)</span>
+                    <div class="rp-chart"><canvas id="chEngage"></canvas></div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill blue">Daily Learning Activity</span>
+                    <div class="rp-chart"><canvas id="chDaily"></canvas></div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill blue">VIP and Revenue Summary</span>
+                    <div class="rp-card">
+                        <table class="rp-table">
+                            <tr class="hl"><td>VIP purchases (@Model.MonthLabel)</td><td class="num">@cur.Purchases</td></tr>
+                            <tr><td>VIP revenue</td><td class="num">RM @cur.Revenue.ToString("N2", inv)</td></tr>
+                            <tr><td>Average per purchase</td><td class="num">RM @avgPerPurchase.ToString("N2", inv)</td></tr>
+                            <tr class="hl"><td>New registrations</td><td class="num">@cur.NewUsers</td></tr>
+                            <tr><td>Quizzes taken</td><td class="num">@cur.Quizzes.ToString("N0", inv)</td></tr>
+                            <tr class="hl"><td>Active VIP members (today)</td><td class="num">@Model.VipMembersNow</td></tr>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="rp-footer">
+            <span>@companyName · Monthly Platform Status Report · @Model.MonthLabel · Confidential</span>
+            <span>Report no. @Model.ReportNo · Page 1 of 2</span>
+        </div>
+    </div>
+
+    <!-- ======================================================= PAGE 2 ======================================================= -->
+    <div class="rp-page rp-last">
+        <div class="rp-strip">
+            <div class="co">
+                @if (!string.IsNullOrWhiteSpace(logoUrl))
+                {
+                    <img class="lg" src="@logoUrl" alt="" />
+                }
+                else
+                {
+                    <span>🌐</span>
+                }
+                @companyName
+            </div>
+            <div class="ti"><strong>Monthly Platform Status Report</strong><br />@Model.MonthLabel · generated @Model.GeneratedAt.ToString("dd MMM yyyy, HH:mm", inv)</div>
+        </div>
+
+        <div class="rp-body2">
+            <div class="rp-sec">
+                <span class="rp-pill dark">Key Figures: @Model.MonthLabel compared with @Model.PreviousMonthLabel</span>
+                <div class="rp-card">
+                    <table class="rp-table">
+                        <thead><tr><th>Measure</th><th class="num">@Model.MonthLabel</th><th class="num">@Model.PreviousMonthLabel</th><th class="num">Change</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in Model.Metrics)
+                            {
+                                <tr>
+                                    <td>@m.Label</td>
+                                    <td class="num"><strong>@m.CurrentText</strong></td>
+                                    <td class="num">@m.PreviousText</td>
+                                    <td class="num">@Arrow(m.Trend) @m.ChangeText</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rp-sec">
+                <span class="rp-pill blue">Month by Month (Last 12 Months)</span>
+                <div class="rp-card">
+                    <table class="rp-table">
+                        <thead><tr><th>Month</th><th class="num">New users</th><th class="num">Active learners</th><th class="num">Quizzes</th><th class="num">XP earned</th><th class="num">VIP purchases</th><th class="num">VIP revenue</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Monthly.AsEnumerable().Reverse())
+                            {
+                                <tr class="@(r.IsSelected ? "sel" : "")">
+                                    <td>@r.Label</td>
+                                    <td class="num">@r.NewUsers</td>
+                                    <td class="num">@r.ActiveLearners</td>
+                                    <td class="num">@r.Quizzes.ToString("N0", inv)</td>
+                                    <td class="num">@r.Xp.ToString("N0", inv)</td>
+                                    <td class="num">@r.Purchases</td>
+                                    <td class="num">RM @r.Revenue.ToString("N2", inv)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rp-grid">
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Top Learners of @Model.MonthLabel</span>
+                    <div class="rp-card">
+                        @if (!Model.TopLearners.Any())
+                        {
+                            <div class="rp-muted">Nobody earned XP in this month.</div>
+                        }
+                        else
+                        {
+                            <table class="rp-table">
+                                <thead><tr><th>#</th><th>Learner</th><th class="num">Quizzes</th><th class="num">XP</th></tr></thead>
+                                <tbody>
+                                    @foreach (var l in Model.TopLearners.Select((x, i) => new { x, i }))
+                                    {
+                                        <tr><td>@(l.i + 1)</td><td>@l.x.Username</td><td class="num">@l.x.Quizzes</td><td class="num">@l.x.Xp.ToString("N0", inv)</td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill blue">Situation Today (@Model.GeneratedAt.ToString("dd MMM yyyy", inv))</span>
+                    <div class="rp-card">
+                        <table class="rp-table">
+                            <tr><td>Active VIP members</td><td class="num">@Model.VipMembersNow</td></tr>
+                            <tr><td>Open support tickets</td><td class="num">@Model.OpenTickets</td></tr>
+                            <tr><td>Tickets in progress</td><td class="num">@Model.InProgressTickets</td></tr>
+                            <tr><td>Pending reports</td><td class="num">@Model.PendingReports</td></tr>
+                            <tr><td>Blocked users</td><td class="num">@Model.BlockedUsers</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rp-sign">
+                <div class="line">Prepared by: @Model.GeneratedBy</div>
+                <div class="line">Approved by (name, signature and date)</div>
+            </div>
+            <div class="rp-end">End of report. Figures come from the @companyName records for @Model.MonthLabel. Dates and times are in the server's local time.</div>
+        </div>
+
+        <div class="rp-footer">
+            <span>@companyName · Monthly Platform Status Report · @Model.MonthLabel · Confidential</span>
+            <span>Report no. @Model.ReportNo · Page 2 of 2</span>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+            (function () {
+                var d = @Html.Raw(Model.ChartsJson);
+
+                Chart.defaults.animation = false;          // charts are already drawn when the page is printed
+                Chart.defaults.devicePixelRatio = 2;       // sharp on paper
+                Chart.defaults.font.family = '"Segoe UI", Arial, sans-serif';
+                Chart.defaults.font.size = 10;
+                Chart.defaults.color = '#333';
+
+                var light = '#c5d8e9', mid = '#6b9bc6', dark = '#111';
+                function last(a, n) { return a.slice(Math.max(0, a.length - n)); }
+                function shortMonth(l) { return l.split(' ')[0]; }
+                var legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 9 } } };
+                var yInt = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,0.08)' } };
+
+                // 1. monthly user acquisition: bars = new users, line = active learners
+                new Chart(document.getElementById('chAcq'), {
+                    data: {
+                        labels: last(d.monthly.labels, 7).map(shortMonth),
+                        datasets: [
+                            { type: 'bar', label: 'New users', data: last(d.monthly.newUsers, 7), backgroundColor: light, order: 2 },
+                            { type: 'line', label: 'Active learners', data: last(d.monthly.activeLearners, 7), borderColor: dark, backgroundColor: dark, tension: 0.3, pointRadius: 3, order: 1 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { y: yInt, x: { grid: { display: false } } } }
+                });
+
+                // 2. VIP revenue: this month, last month, average of the 12 months
+                var rev = d.monthly.revenue;
+                var avg = rev.reduce(function (a, b) { return a + b; }, 0) / rev.length;
+                new Chart(document.getElementById('chRevenue'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['This month', 'Last month', '12-month average'],
+                        datasets: [{ data: [rev[rev.length - 1], rev[rev.length - 2], Math.round(avg * 100) / 100], backgroundColor: [mid, light, dark] }]
+                    },
+                    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.08)' } }, y: { grid: { display: false } } } }
+                });
+
+                // 3. engagement of the last 3 months: quizzes and active learners
+                new Chart(document.getElementById('chEngage'), {
+                    type: 'bar',
+                    data: {
+                        labels: last(d.monthly.labels, 3),
+                        datasets: [
+                            { label: 'Quizzes taken', data: last(d.monthly.quizzes, 3), backgroundColor: light },
+                            { label: 'Active learners', data: last(d.monthly.activeLearners, 3), backgroundColor: mid }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { y: yInt, x: { grid: { display: false } } } }
+                });
+
+                // 4. every day of the month
+                new Chart(document.getElementById('chDaily'), {
+                    data: {
+                        labels: d.daily.labels,
+                        datasets: [
+                            { type: 'bar', label: 'Quizzes taken', data: d.daily.attempts, backgroundColor: light, order: 2 },
+                            { type: 'line', label: 'Active learners', data: d.daily.activeLearners, borderColor: mid, backgroundColor: mid, tension: 0.35, pointRadius: 2, order: 1 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { y: yInt, x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } } } }
+                });
+            })();
+    </script>
+</body>
+</html>

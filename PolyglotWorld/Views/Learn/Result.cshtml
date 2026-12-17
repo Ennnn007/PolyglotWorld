@@ -1,0 +1,67 @@
+﻿@model QuizResultViewModel
+@{
+    ViewData["Title"] = T["result.title"];
+    var percent = Model.Total == 0 ? 0 : Model.Score * 100 / Model.Total;
+}
+
+<div class="card pw-card p-4 text-center mb-3">
+    <div class="display-3">@(Model.Perfect ? "🏆" : Model.Passed ? "🎉" : "💪")</div>
+    <h2 class="mb-1">@(Model.Perfect ? T["result.perfect"] : Model.Passed ? T["result.passed"] : T["result.keep"])</h2>
+    <p class="text-muted mb-3">@Model.LessonTitle</p>
+    <div class="display-5 fw-bold">@Model.Score / @Model.Total <span class="fs-4 text-muted">(@percent%)</span></div>
+    @if (!Model.Passed)
+    {
+        <p class="text-muted mt-2 mb-0">@T["result.need60"]</p>
+    }
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">✨</div><div class="pw-stat-value">+@Model.XpEarned</div><small class="text-muted">@T["result.xp"]</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💎</div><div class="pw-stat-value">+@Model.GemsEarned</div><small class="text-muted">@T["result.gems"]</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">❤️</div><div class="pw-stat-value">@(Model.IsVip ? "∞" : Model.HeartsLeft.ToString())</div><small class="text-muted">@(Model.HeartsLost > 0 ? T.Format("result.heartslost", Model.HeartsLost) : T["result.hearts"])</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🔥</div><div class="pw-stat-value">@Model.StreakDays</div><small class="text-muted">@T["result.streak"]</small></div></div>
+</div>
+
+<div class="mb-3">
+    @if (Model.LeveledUp)
+    {
+        <div class="alert alert-success mb-2">🎊 @Html.Raw(T.Format("result.levelup", "<strong>" + Model.Level + "</strong>"))</div>
+    }
+    @if (Model.StarsEarned > 0)
+    {
+        <div class="alert alert-warning mb-2">⭐ @T["result.star"]</div>
+    }
+    @if (Model.StreakIncreased)
+    {
+        <div class="alert alert-info mb-2">🔥 @T.Format("result.streaknow", Model.StreakDays)</div>
+    }
+    @if (Model.IsRepeat)
+    {
+        <div class="alert alert-secondary mb-2">@T["result.repeat"]</div>
+    }
+</div>
+
+<div class="card pw-card p-3 mb-3">
+    <h5>@T["result.review"]</h5>
+    @{
+        var n = 0;
+    }
+    @foreach (var r in Model.Review)
+    {
+        n++;
+        <div class="border rounded-3 p-3 mb-2 @(r.IsCorrect ? "border-success" : "border-danger")">
+            <div class="fw-bold">@(r.IsCorrect ? "✅" : "❌") @n. @r.Question</div>
+            <div class="small mt-1">@T["result.your"] <span class="@(r.IsCorrect ? "text-success" : "text-danger")">@r.YourAnswer</span></div>
+            @if (!r.IsCorrect)
+            {
+                <div class="small">@T["result.correct"] <span class="text-success fw-bold">@r.CorrectAnswer</span></div>
+            }
+        </div>
+    }
+</div>
+
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-success" asp-action="Quiz" asp-route-lessonId="@Model.LessonId" asp-route-type="@Model.Type"><i class="bi bi-arrow-repeat me-1"></i>@T["result.tryagain"]</a>
+    <a class="btn btn-outline-success" asp-action="Course" asp-route-id="@Model.CourseId"><i class="bi bi-arrow-left me-1"></i>@T["result.backcourse"]</a>
+    <a class="btn btn-outline-secondary" asp-controller="Home" asp-action="Dashboard"><i class="bi bi-speedometer2 me-1"></i>@T["nav.dashboard"]</a>
+</div>

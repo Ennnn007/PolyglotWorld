@@ -1,0 +1,63 @@
+﻿@model EducatorDashboardViewModel
+@{
+    ViewData["Title"] = "Educator Dashboard";
+}
+
+<section class="pw-hero-educator text-white rounded-4 p-4 mb-4">
+    <h2 class="mb-1">🧑‍🏫 Educator Studio</h2>
+    <p class="mb-0 opacity-75">Hello, @Model.Educator.Username. Create lessons and quizzes, then watch your learners improve.</p>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📚</div><div class="pw-stat-value">@Model.CourseCount</div><small class="text-muted">My courses</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">✅</div><div class="pw-stat-value">@Model.PublishedCount</div><small class="text-muted">Published</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📝</div><div class="pw-stat-value">@Model.LessonCount</div><small class="text-muted">Lessons</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">❓</div><div class="pw-stat-value">@Model.QuestionCount</div><small class="text-muted">Questions</small></div></div>
+    <div class="col-12 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🎯</div><div class="pw-stat-value">@Model.AttemptCount</div><small class="text-muted">Learner attempts</small></div></div>
+</div>
+
+<div class="card pw-card p-3 mb-4">
+    <h5>My courses</h5>
+    @if (!Model.RecentCourses.Any())
+    {
+        <p class="text-muted">You have not created any course yet.</p>
+        <div><a class="btn btn-success" asp-controller="Courses" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Create your first course</a></div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Course</th><th>Language</th><th>Level</th><th>Lessons</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.RecentCourses)
+                    {
+                        <tr>
+                            <td><a asp-controller="Courses" asp-action="Details" asp-route-id="@c.Id" class="fw-bold text-decoration-none">@c.Title</a><div class="text-muted small">@c.Description</div></td>
+                            <td>@c.Language?.FlagEmoji @c.Language?.Name</td>
+                            <td>@c.Level</td>
+                            <td>@c.Lessons.Count</td>
+                            <td><span class="badge @(c.IsPublished ? "bg-success" : "bg-secondary")">@(c.IsPublished ? "Published" : "Draft")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<h5 class="pw-section-title">Create &amp; manage</h5>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Courses" asp-action="Create"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">➕</div><strong>New course</strong><small class="text-success">Create</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Courses" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">📚</div><strong>My courses &amp; lessons</strong><small class="text-success">Manage</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Courses" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🎧</div><strong>Listening, writing, speaking &amp; quiz questions</strong><small class="text-success">Open a lesson to add</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Performance" asp-action="Index"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">📈</div><strong>Learner performance</strong><small class="text-success">View</small></div></a></div>
+</div>
+
+<div class="card pw-card p-3">
+    <h5>💡 Tips for great lessons</h5>
+    <ul class="mb-0 text-muted">
+        <li>Keep each lesson short, around 5 to 10 questions.</li>
+        <li>Mix question types so learners practise listening, writing and speaking.</li>
+        <li>Add a clear explanation to every answer so mistakes become learning moments.</li>
+    </ul>
+</div>

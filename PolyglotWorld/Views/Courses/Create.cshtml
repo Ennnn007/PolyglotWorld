@@ -1,0 +1,23 @@
+﻿@model CourseFormViewModel
+@{
+    ViewData["Title"] = "New course";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3">Create a course</h3>
+            <form asp-action="Create" method="post" novalidate>
+                <partial name="_Form" model="Model" />
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-success"><i class="bi bi-plus-circle me-1"></i>Create course</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

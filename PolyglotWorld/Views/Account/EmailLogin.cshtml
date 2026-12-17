@@ -1,0 +1,40 @@
+﻿@model EmailLoginViewModel
+@{
+    ViewData["Title"] = "Login with an email code";
+    var role = Model.Role;
+    var cardClass = role == "admin" ? "pw-login-admin" : role == "educator" ? "pw-login-educator" : "pw-login-learner";
+    var backAction = role == "admin" ? "AdminLogin" : role == "educator" ? "EducatorLogin" : "Login";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card pw-card @cardClass p-4">
+            <div class="text-center mb-3">
+                <div class="display-5">✉️</div>
+                <h3 class="mb-1">Login with an email code</h3>
+                <small class="text-muted">No password needed. We send a 6-digit code to your email (for example your Gmail).</small>
+            </div>
+
+            <form asp-action="EmailLogin" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                <input type="hidden" asp-for="Role" />
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" autofocus />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-send-fill me-1"></i>Send me a code</button>
+            </form>
+
+            <div class="text-center small mt-3">
+                <a asp-action="@backAction" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Login with a password</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

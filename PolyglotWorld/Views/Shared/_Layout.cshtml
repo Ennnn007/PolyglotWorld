@@ -1,0 +1,574 @@
+﻿@{
+    var returnHere = Context.Request.Path + Context.Request.QueryString;
+
+    // used to light up the menu item of the page we are on
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var act = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    string A(params string[] names) => names.Any(n => string.Equals(n, ctrl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    string AH(string action) => string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase) && string.Equals(act, action, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    bool Is(params string[] names) => names.Any(n => string.Equals(n, ctrl, StringComparison.OrdinalIgnoreCase));
+    var isAdminUser = User.IsInRole("Admin");
+    var isEducatorUser = User.IsInRole("Educator");
+    var onDashboard = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase) && string.Equals(act, "Dashboard", StringComparison.OrdinalIgnoreCase);
+    var onAbout = string.Equals(ctrl, "Home", StringComparison.OrdinalIgnoreCase) && string.Equals(act, "About", StringComparison.OrdinalIgnoreCase);
+    var openMain = onDashboard || Is("Learn", "Ranking", "Performance") || (isEducatorUser && Is("Courses", "Lessons", "Questions"));
+    var openSocial = Is("Community", "Friends", "Chat", "Calls");
+    var openRewards = Is("Shop", "Vip");
+    var openManage = Is("StatsAdmin", "UsersAdmin", "Languages", "ShopAdmin", "VipAdmin", "SupportAdmin", "FaqAdmin", "ReportsAdmin") || (isAdminUser && Is("Courses", "Lessons", "Questions"));
+    var openMore = Is("Support") || onAbout;
+    if (!openMain && !openSocial && !openRewards && !openManage && !openMore) { openMain = true; }   // nothing matches (profile, settings...): show the first group
+    string Open(bool open) => open ? "open" : "";
+    var uname = User.Identity?.Name ?? "";
+    var initial = uname.Length > 0 ? uname.Substring(0, 1).ToUpper() : "?";
+    var roleText = User.IsInRole("Admin") ? T["role.admin"] : User.IsInRole("Educator") ? T["role.educator"] : T["role.learner"];
+}
+<!DOCTYPE html>
+<html lang="@T.Lang" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LinguaSphere</title>
+    <script>
+            // choose dark or light mode before the page is drawn, so there is no flash
+            (function () {
+                document.documentElement.classList.add('pw-js');   // lets the page animate things in
+                var theme = localStorage.getItem('pw-theme');
+                if (!theme) theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-bs-theme', theme);
+            })();
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
+    <meta name="theme-color" content="#eaf2f9" />
+    <link rel="icon" type="image/png" href="~/images/favicon.png" />
+    <link rel="apple-touch-icon" href="~/images/apple-touch-icon.png" />
+    <style>
+        /* hide the Google Translate bar - the language button in the top menu is the only control */
+        body { top: 0 !important; }
+        iframe.goog-te-banner-frame, .VIpgJd-ZVi9od-ORHb-OEVmcd, .VIpgJd-ZVi9od-aZ2wEe-wOHMyf, #goog-gt-tt, .goog-te-balloon-frame { display: none !important; }
+        .goog-text-highlight { background: none !important; box-shadow: none !important; }
+    </style>
+</head>
+<body>
+    <!-- top bar: logo + language + dark mode + account -->
+    <nav class="navbar pw-navbar">
+        <div class="container-fluid px-3 px-lg-4">
+            <button class="pw-icon-btn d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#sideMenu" aria-controls="sideMenu" title="@T["nav.menu"]">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="pw-brand notranslate" translate="no" asp-controller="Home" asp-action="Index"><span class="pw-brand-mark"><img src="~/images/logo.png" alt="LinguaSphere" /></span><span class="pw-brand-text"><span class="lg">Lingua</span><span class="sp">Sphere</span></span></a>
+
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <!-- website language -->
+                <div class="dropdown notranslate" translate="no">
+                    <a class="pw-ghost dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" title="@T["nav.uilang"]">
+                        <i class="bi bi-translate"></i>@T.LangLabel
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <form asp-controller="UiLanguage" asp-action="Set" method="post">
+                                <input type="hidden" name="returnUrl" value="@returnHere" />
+                                <button type="submit" name="lang" value="en" class="dropdown-item @(T.Lang == "en" ? "active" : "")">English</button>
+                                <button type="submit" name="lang" value="zh" class="dropdown-item @(T.Lang == "zh" ? "active" : "")">中文</button>
+                                <button type="submit" name="lang" value="ms" class="dropdown-item @(T.Lang == "ms" ? "active" : "")">Bahasa Melayu</button>
+                                <button type="submit" name="lang" value="fr" class="dropdown-item @(T.Lang == "fr" ? "active" : "")">Français</button>
+                                <button type="submit" name="lang" value="ja" class="dropdown-item @(T.Lang == "ja" ? "active" : "")">日本語</button>
+                                <button type="submit" name="lang" value="ko" class="dropdown-item @(T.Lang == "ko" ? "active" : "")">한국어</button>
+                                <button type="submit" name="lang" value="es" class="dropdown-item @(T.Lang == "es" ? "active" : "")">Español</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- dark / light mode -->
+                <button type="button" id="themeToggle" class="pw-theme-toggle" role="switch" aria-checked="false" title="@T["nav.theme"]" aria-label="@T["nav.theme"]">
+                    <span class="pw-knob"><i class="bi bi-sun-fill"></i><i class="bi bi-moon-stars-fill"></i></span>
+                </button>
+
+                <!-- account (wide screens; on a phone these are inside the side menu) -->
+                <div class="d-none d-lg-flex align-items-center gap-2">
+                    @if (signedIn)
+                    {
+                        <a class="pw-user-chip" asp-controller="Profile" asp-action="Index" title="@T["nav.profile"]">
+                            <span class="pw-user-avatar">@initial</span>
+                            <span class="d-none d-xl-inline">@uname</span>
+                            <span class="pw-role d-none d-xl-inline">@roleText</span>
+                        </a>
+                        <a class="pw-icon-btn" asp-controller="Settings" asp-action="Index" title="@T["nav.settings"]"><i class="bi bi-gear"></i></a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="pw-ghost"><i class="bi bi-box-arrow-right"></i>@T["nav.logout"]</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="pw-ghost" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right"></i>@T["nav.login"]</a>
+                        <a class="btn btn-success btn-sm" asp-controller="Account" asp-action="Register">@T["nav.signup"] <i class="bi bi-arrow-right ms-1"></i></a>
+                    }
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="pw-shell d-lg-flex flex-lg-row-reverse">
+
+        <div class="pw-col flex-grow-1 d-flex flex-column">
+            <!-- page content -->
+            <main class="pw-main flex-grow-1 py-4 px-3 px-lg-4">
+                <div class="pw-content mx-auto">
+                    @if (TempData["Success"] is string successMessage)
+                    {
+                        <div class="alert alert-success alert-dismissible fade show" role="alert">
+                            @successMessage
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+                    @if (TempData["Error"] is string errorMessage)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            @errorMessage
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    @if (TempData["DemoCode"] is string demoCode)
+                    {
+                        <div class="alert alert-warning">
+                            <i class="bi bi-envelope-exclamation me-1"></i><strong>Demo mode:</strong> email sending is not set up on this computer, so here is your code:
+                            <span class="fs-4 fw-bold ms-1">@demoCode</span>
+                        </div>
+                    }
+
+                    @RenderBody()
+                </div>
+            </main>
+            <footer class="pw-footer">
+                <div class="pw-footer-inner">
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            <a class="pw-brand mb-2" asp-controller="Home" asp-action="Index"><span class="pw-brand-mark"><img src="~/images/logo.png" alt="LinguaSphere" /></span><span class="pw-brand-text"><span class="lg">Lingua</span><span class="sp">Sphere</span></span></a>
+                            <p class="mb-0" style="max-width: 24rem;">@T["footer.tagline"]</p>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <h6>@T["nav.menu"]</h6>
+                            <ul>
+                                <li><a asp-controller="Home" asp-action="Index">@T["nav.home"]</a></li>
+                                <li><a asp-controller="Home" asp-action="About">@T["nav.about"]</a></li>
+                                <li><a asp-controller="Support" asp-action="Index">@T["footer.help"]</a></li>
+                            </ul>
+                        </div>
+                        <div class="col-6 col-lg-4">
+                            <h6>@T["nav.help"]</h6>
+                            <ul>
+                                <li><a asp-controller="Home" asp-action="About" asp-fragment="faq">@T["footer.faq"]</a></li>
+                                <li><a asp-controller="Home" asp-action="About" asp-fragment="safety">@T["footer.safety"]</a></li>
+                                <li><a asp-controller="Home" asp-action="Privacy">@T["footer.privacy"]</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="pw-footer-bottom">
+                        <span>&copy; @DateTime.Now.Year LinguaSphere</span>
+                        <span>@T["footer.tagline"]</span>
+                    </div>
+                </div>
+            </footer>
+        </div>
+
+        <!-- side menu on the LEFT -->
+        <aside class="pw-sidebar">
+            <div class="pw-sidebar-inner">
+                <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="sideMenu" aria-labelledby="sideMenuTitle">
+                    <div class="offcanvas-header d-lg-none">
+                        <h5 class="offcanvas-title" id="sideMenuTitle">@T["nav.menu"]</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sideMenu" aria-label="Close"></button>
+                    </div>
+
+                    <div class="offcanvas-body">
+                        <nav class="pw-sidenav w-100">
+
+                            @if (signedIn)
+                            {
+                                <a class="pw-side-user d-none d-lg-flex" asp-controller="Profile" asp-action="Index">
+                                    <span class="pw-user-avatar">@initial</span>
+                                    <span class="overflow-hidden">
+                                        <span class="name d-block text-truncate">@uname</span>
+                                        <span class="pw-role">@roleText</span>
+                                    </span>
+                                </a>
+                            }
+
+                            @if (!signedIn)
+                            {
+                                <a class="nav-link @AH("Index")" asp-controller="Home" asp-action="Index"><i class="bi bi-house-door me-2"></i>@T["nav.home"]</a>
+                                <a class="nav-link @AH("About")" asp-controller="Home" asp-action="About"><i class="bi bi-info-circle me-2"></i>@T["nav.about"]</a>
+                                <a class="nav-link @A("Support")" asp-controller="Support" asp-action="Index"><i class="bi bi-life-preserver me-2"></i>@T["nav.help"]</a>
+                            }
+                            else
+                            {
+                                <div class="pw-side-group @Open(openMain)" data-group="main"><button type="button" class="pw-side-toggle" aria-expanded="@(openMain ? "true" : "false")"><span>@T["nav.group.main"]</span><i class="bi bi-chevron-down"></i></button><div class="pw-side-items"><div>
+                                <a class="nav-link @AH("Dashboard")" asp-controller="Home" asp-action="Dashboard"><i class="bi bi-speedometer2 me-2"></i>@T["nav.dashboard"]</a>
+
+                                @if (User.IsInRole("Learner"))
+                                {
+                                    <a class="nav-link @A("Learn")" asp-controller="Learn" asp-action="Index"><i class="bi bi-book me-2"></i>@T["nav.learn"]</a>
+                                }
+                                @if (User.IsInRole("Educator"))
+                                {
+                                    <a class="nav-link @A("Courses", "Lessons", "Questions")" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-text me-2"></i>@T["nav.mycourses"]</a>
+                                    <a class="nav-link @A("Performance")" asp-controller="Performance" asp-action="Index"><i class="bi bi-graph-up-arrow me-2"></i>@T["nav.performance"]</a>
+                                }
+                                <a class="nav-link @A("Ranking")" asp-controller="Ranking" asp-action="Index"><i class="bi bi-trophy me-2"></i>@T["nav.ranking"]</a>
+
+                                </div></div></div>
+                                <div class="pw-side-group @Open(openSocial)" data-group="social"><button type="button" class="pw-side-toggle" aria-expanded="@(openSocial ? "true" : "false")"><span>@T["nav.group.social"]</span><i class="bi bi-chevron-down"></i></button><div class="pw-side-items"><div>
+                                <a class="nav-link @A("Community")" asp-controller="Community" asp-action="Index"><i class="bi bi-chat-heart me-2"></i>@T["nav.community"]</a>
+                                @if (User.IsInRole("Learner"))
+                                {
+                                    <a class="nav-link @A("Friends")" asp-controller="Friends" asp-action="Index">
+                                        <i class="bi bi-people me-2"></i>@T["nav.friends"]
+                                        @await Component.InvokeAsync("FriendBadge")
+                                    </a>
+                                    <a class="nav-link @A("Chat")" asp-controller="Chat" asp-action="Index">
+                                        <i class="bi bi-chat-dots me-2"></i>@T["nav.chat"]
+                                        @await Component.InvokeAsync("ChatBadge")
+                                    </a>
+                                }
+                                <a class="nav-link @A("Calls")" asp-controller="Calls" asp-action="Index"><i class="bi bi-camera-video me-2"></i>@T["nav.calls"]</a>
+                                </div></div></div>
+
+                                @if (User.IsInRole("Learner"))
+                                {
+                                    <div class="pw-side-group @Open(openRewards)" data-group="rewards"><button type="button" class="pw-side-toggle" aria-expanded="@(openRewards ? "true" : "false")"><span>@T["nav.group.rewards"]</span><i class="bi bi-chevron-down"></i></button><div class="pw-side-items"><div>
+                                    <a class="nav-link @A("Shop")" asp-controller="Shop" asp-action="Index"><i class="bi bi-bag-heart me-2"></i>@T["nav.shop"]</a>
+                                    <a class="nav-link @A("Vip")" asp-controller="Vip" asp-action="Index"><i class="bi bi-gem me-2"></i>@T["nav.vip"]</a>
+                                    </div></div></div>
+                                }
+
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <div class="pw-side-group @Open(openManage)" data-group="manage"><button type="button" class="pw-side-toggle" aria-expanded="@(openManage ? "true" : "false")"><span>@T["nav.group.manage"]</span><i class="bi bi-chevron-down"></i></button><div class="pw-side-items"><div>
+                                    <a class="nav-link @A("StatsAdmin")" asp-controller="StatsAdmin" asp-action="Index"><i class="bi bi-bar-chart-line me-2"></i>@T["nav.stats"]</a>
+                                    <a class="nav-link @A("UsersAdmin")" asp-controller="UsersAdmin" asp-action="Index"><i class="bi bi-person-gear me-2"></i>@T["nav.users"]</a>
+                                    <a class="nav-link @A("Languages")" asp-controller="Languages" asp-action="Index"><i class="bi bi-translate me-2"></i>@T["nav.languages"]</a>
+                                    <a class="nav-link @A("Courses", "Lessons", "Questions")" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-text me-2"></i>@T["nav.courses"]</a>
+                                    <a class="nav-link @A("ShopAdmin")" asp-controller="ShopAdmin" asp-action="Index"><i class="bi bi-shop me-2"></i>@T["nav.shop"]</a>
+                                    <a class="nav-link @A("VipAdmin")" asp-controller="VipAdmin" asp-action="Index"><i class="bi bi-gem me-2"></i>@T["nav.vip"]</a>
+                                    <a class="nav-link @A("SupportAdmin", "FaqAdmin")" asp-controller="SupportAdmin" asp-action="Index">
+                                        <i class="bi bi-headset me-2"></i>@T["nav.support"]
+                                        @await Component.InvokeAsync("AdminBadge", new { kind = "tickets" })
+                                    </a>
+                                    <a class="nav-link @A("ReportsAdmin")" asp-controller="ReportsAdmin" asp-action="Index">
+                                        <i class="bi bi-flag me-2"></i>@T["nav.reports"]
+                                        @await Component.InvokeAsync("AdminBadge", new { kind = "reports" })
+                                    </a>
+                                    </div></div></div>
+                                }
+
+                                <div class="pw-side-group @Open(openMore)" data-group="more"><button type="button" class="pw-side-toggle" aria-expanded="@(openMore ? "true" : "false")"><span>@T["nav.group.more"]</span><i class="bi bi-chevron-down"></i></button><div class="pw-side-items"><div>
+                                @if (!User.IsInRole("Admin"))
+                                {
+                                    <a class="nav-link @A("Support")" asp-controller="Support" asp-action="Index"><i class="bi bi-life-preserver me-2"></i>@T["nav.help"]</a>
+                                }
+                                <a class="nav-link @AH("About")" asp-controller="Home" asp-action="About"><i class="bi bi-info-circle me-2"></i>@T["nav.about"]</a>
+                                </div></div></div>
+                            }
+
+                            <!-- account links for phones -->
+                            <div class="d-lg-none mt-3 pt-3 border-top">
+                                @if (signedIn)
+                                {
+                                    <div class="pw-side-title">@T["nav.account"]</div>
+                                    <a class="nav-link @A("Profile")" asp-controller="Profile" asp-action="Index"><i class="bi bi-person-circle me-2"></i>@User.Identity!.Name <span class="badge bg-secondary ms-1">@roleText</span></a>
+                                    <a class="nav-link @A("Settings")" asp-controller="Settings" asp-action="Index"><i class="bi bi-gear me-2"></i>@T["nav.settings"]</a>
+                                    <form asp-controller="Account" asp-action="Logout" method="post">
+                                        <button type="submit" class="nav-link w-100 text-start border-0 bg-transparent"><i class="bi bi-box-arrow-right me-2"></i>@T["nav.logout"]</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <a class="nav-link" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-2"></i>@T["nav.login"]</a>
+                                    <a class="nav-link" asp-controller="Account" asp-action="Register"><i class="bi bi-person-plus me-2"></i>@T["nav.signup"]</a>
+                                }
+                            </div>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+
+    <!-- quick bar at the bottom of the phone screen -->
+    <nav class="pw-bottombar d-lg-none" aria-label="Quick menu">
+        @if (!signedIn)
+        {
+            <a class="pw-bb-item @AH("Index")" asp-controller="Home" asp-action="Index"><i class="bi bi-house-door"></i><span>@T["nav.home"]</span></a>
+            <a class="pw-bb-item @AH("About")" asp-controller="Home" asp-action="About"><i class="bi bi-info-circle"></i><span>@T["nav.about"]</span></a>
+            <a class="pw-bb-item @A("Support")" asp-controller="Support" asp-action="Index"><i class="bi bi-life-preserver"></i><span>@T["nav.help"]</span></a>
+            <a class="pw-bb-item @A("Account")" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right"></i><span>@T["nav.login"]</span></a>
+        }
+        else
+        {
+            <a class="pw-bb-item @AH("Dashboard")" asp-controller="Home" asp-action="Dashboard"><i class="bi bi-speedometer2"></i><span>@T["nav.dashboard"]</span></a>
+            @if (User.IsInRole("Learner"))
+            {
+                <a class="pw-bb-item @A("Learn")" asp-controller="Learn" asp-action="Index"><i class="bi bi-book"></i><span>@T["nav.learn"]</span></a>
+            }
+            @if (User.IsInRole("Educator"))
+            {
+                <a class="pw-bb-item @A("Courses", "Lessons", "Questions")" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-text"></i><span>@T["nav.mycourses"]</span></a>
+            }
+            @if (User.IsInRole("Admin"))
+            {
+                <a class="pw-bb-item @A("StatsAdmin")" asp-controller="StatsAdmin" asp-action="Index"><i class="bi bi-bar-chart-line"></i><span>@T["nav.stats"]</span></a>
+            }
+            <a class="pw-bb-item @A("Community")" asp-controller="Community" asp-action="Index"><i class="bi bi-chat-heart"></i><span>@T["nav.community"]</span></a>
+            @if (User.IsInRole("Learner"))
+            {
+                <a class="pw-bb-item @A("Chat")" asp-controller="Chat" asp-action="Index"><i class="bi bi-chat-dots"></i><span>@T["nav.chat"]</span></a>
+            }
+            <button type="button" class="pw-bb-item" data-bs-toggle="offcanvas" data-bs-target="#sideMenu" aria-controls="sideMenu"><i class="bi bi-grid"></i><span>@T["nav.menu"]</span></button>
+        }
+    </nav>
+
+    <button type="button" id="backTop" class="pw-backtop" aria-label="Back to top"><i class="bi bi-arrow-up"></i></button>
+
+    <!-- cookie notice (we only use the cookies the site needs, so this is just information) -->
+    <div id="cookieBar" class="pw-cookie-bar" style="display:none;">
+        <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+            <span><i class="bi bi-cookie me-1"></i>@T["cookie.text"] <a asp-controller="Home" asp-action="Privacy">@T["cookie.more"]</a></span>
+            <button type="button" id="cookieOk" class="btn btn-success btn-sm">@T["cookie.ok"]</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+            (function () {
+                var bar = document.getElementById('cookieBar');
+                if (!localStorage.getItem('pw-cookie-ok')) bar.style.display = '';
+                document.getElementById('cookieOk').addEventListener('click', function () {
+                    localStorage.setItem('pw-cookie-ok', '1');
+                    bar.style.display = 'none';
+                });
+            })();
+    </script>
+    <script>
+            // dark / light switch (the choice is remembered in this browser; without a choice we follow the computer)
+            (function () {
+                var root = document.documentElement;
+                var button = document.getElementById('themeToggle');
+                var meta = document.querySelector('meta[name="theme-color"]');
+                var timer;
+
+                function sync() {
+                    var dark = root.getAttribute('data-bs-theme') === 'dark';
+                    button.setAttribute('aria-checked', dark ? 'true' : 'false');
+                    if (meta) meta.setAttribute('content', dark ? '#0d1620' : '#eaf2f9');
+                }
+                function apply(theme, save) {
+                    root.classList.add('pw-theme-anim');          // soft fade of all colours
+                    root.setAttribute('data-bs-theme', theme);
+                    if (save) localStorage.setItem('pw-theme', theme);
+                    sync();
+                    clearTimeout(timer);
+                    timer = setTimeout(function () { root.classList.remove('pw-theme-anim'); }, 450);
+                }
+                sync();
+                button.addEventListener('click', function () {
+                    apply(root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark', true);
+                });
+                if (window.matchMedia) {
+                    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+                        if (!localStorage.getItem('pw-theme')) apply(e.matches ? 'dark' : 'light', false);
+                    });
+                }
+            })();
+    </script>
+    <script>
+            // side menu: folded groups. The group of the page you are on is always open; the others open when you click them
+            (function () {
+                var groups = [].slice.call(document.querySelectorAll('.pw-side-group'));
+                if (!groups.length) return;
+                var saved = {};
+                try { saved = JSON.parse(localStorage.getItem('pw-side') || '{}'); } catch (e) { saved = {}; }
+
+                function setOpen(group, open) {
+                    group.classList.toggle('open', open);
+                    group.querySelector('.pw-side-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+                groups.forEach(function (group) {
+                    var key = group.getAttribute('data-group');
+                    if (saved[key] === true) setOpen(group, true);         // you opened it before
+                    group.querySelector('.pw-side-toggle').addEventListener('click', function () {
+                        var open = !group.classList.contains('open');
+                        setOpen(group, open);
+                        saved[key] = open;
+                        try { localStorage.setItem('pw-side', JSON.stringify(saved)); } catch (e) { }
+                    });
+                });
+                // switch the sliding animation on only after the first drawing, so the menu does not move when the page opens
+                requestAnimationFrame(function () { requestAnimationFrame(function () {
+                    document.querySelectorAll('.pw-sidenav').forEach(function (n) { n.classList.add('pw-side-ready'); });
+                }); });
+            })();
+    </script>
+    <script>
+            // little touches: shadow under the top bar, back-to-top button, things that slide in, numbers that count up
+            (function () {
+                var nav = document.querySelector('.pw-navbar');
+                var top = document.getElementById('backTop');
+                function onScroll() {
+                    var y = window.scrollY || document.documentElement.scrollTop;
+                    if (nav) nav.classList.toggle('is-scrolled', y > 8);
+                    if (top) top.classList.toggle('show', y > 400);
+                }
+                window.addEventListener('scroll', onScroll, { passive: true });
+                onScroll();
+                if (top) top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+                var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                function countUp(el) {
+                    var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+                    if (reduce || target === 0) { el.textContent = target.toLocaleString(); return; }
+                    var start = null, duration = 1100;
+                    function step(ts) {
+                        if (start === null) start = ts;
+                        var p = Math.min((ts - start) / duration, 1);
+                        var eased = 1 - Math.pow(1 - p, 3);
+                        el.textContent = Math.round(target * eased).toLocaleString();
+                        if (p < 1) requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                }
+
+                var reveal = [].slice.call(document.querySelectorAll('.pw-reveal'));
+                var counters = [].slice.call(document.querySelectorAll('[data-count]'));
+                if (!('IntersectionObserver' in window)) {
+                    reveal.forEach(function (e) { e.classList.add('in'); });
+                    counters.forEach(countUp);
+                    return;
+                }
+                var io = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (en) {
+                        if (!en.isIntersecting) return;
+                        en.target.classList.add('in');
+                        if (en.target.hasAttribute('data-count')) countUp(en.target);
+                        io.unobserve(en.target);
+                    });
+                }, { threshold: 0.15 });
+                reveal.concat(counters).forEach(function (e) { io.observe(e); });
+            })();
+    </script>
+    <!-- one confirmation popup for the whole website (used by data-confirm and pwConfirm) -->
+    <div class="modal fade" id="pwConfirm" tabindex="-1" aria-labelledby="pwConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+            <div class="modal-content">
+                <div class="modal-body text-center p-4 pb-3">
+                    <div id="pwConfirmIcon" class="pw-confirm-icon danger"></div>
+                    <h5 id="pwConfirmTitle" class="mb-2">Are you sure?</h5>
+                    <p id="pwConfirmText" class="text-muted mb-0"></p>
+                </div>
+                <div class="modal-footer justify-content-center border-0 pt-0 pb-4 gap-2">
+                    <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" id="pwConfirmOk" class="btn btn-danger px-4">Yes, continue</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var el = document.getElementById('pwConfirm');
+            var modal = (el && window.bootstrap) ? bootstrap.Modal.getOrCreateInstance(el) : null;
+            var okBtn = document.getElementById('pwConfirmOk');
+            var pending = null;
+
+            // pwConfirm({ title, message, okText, style }) -> Promise: true = confirmed, false = cancelled
+            window.pwConfirm = function (opts) {
+                opts = opts || {};
+                if (!modal) return Promise.resolve(window.confirm(opts.message || opts.title || 'Are you sure?'));   // safety net
+                return new Promise(function (resolve) {
+                    var style = opts.style || 'danger';
+                    document.getElementById('pwConfirmTitle').textContent = opts.title || 'Are you sure?';
+                    document.getElementById('pwConfirmText').textContent = opts.message || '';
+                    okBtn.textContent = opts.okText || 'Yes, continue';
+                    okBtn.className = 'btn px-4 btn-' + style;
+                    var icon = document.getElementById('pwConfirmIcon');
+                    icon.className = 'pw-confirm-icon ' + style;
+                    icon.innerHTML = '<i class="bi ' + (style === 'danger' ? 'bi-exclamation-triangle-fill' : 'bi-question-circle-fill') + '"></i>';
+                    pending = resolve;
+                    modal.show();
+                });
+            };
+
+            if (modal) {
+                okBtn.addEventListener('click', function () {
+                    var done = pending; pending = null;
+                    modal.hide();
+                    if (done) done(true);
+                });
+                el.addEventListener('shown.bs.modal', function () { okBtn.focus(); });
+                el.addEventListener('hidden.bs.modal', function () {
+                    var done = pending; pending = null;
+                    if (done) done(false);
+                });
+            }
+
+            // any form (or submit button) with data-confirm asks first, then goes on
+            document.addEventListener('submit', function (e) {
+                var form = e.target;
+                var button = e.submitter;
+                var source = (button && button.hasAttribute('data-confirm')) ? button
+                           : (form.hasAttribute && form.hasAttribute('data-confirm')) ? form : null;
+                if (!source || form.getAttribute('data-confirmed') === '1') return;
+
+                e.preventDefault();
+                window.pwConfirm({
+                    message: source.getAttribute('data-confirm'),
+                    title: source.getAttribute('data-confirm-title') || undefined,
+                    okText: source.getAttribute('data-confirm-ok') || undefined,
+                    style: source.getAttribute('data-confirm-style') || undefined
+                }).then(function (ok) {
+                    if (!ok) return;
+                    form.setAttribute('data-confirmed', '1');
+                    if (form.requestSubmit) form.requestSubmit(button || undefined);
+                    else form.submit();
+                });
+            });
+        })();
+    </script>
+    <!-- translate everything that has no hand-written translation yet (uses the language chosen in the top menu) -->
+    <div id="google_translate_element" style="display:none"></div>
+    <script>
+        (function () {
+            var map = { en: "en", zh: "zh-CN", ms: "ms", fr: "fr", ja: "ja", ko: "ko", es: "es" };
+            var target = map["@T.Lang"] || "en";
+            if (target === "en") {
+                // English = the original page, so remove the translate cookie
+                document.cookie = "googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/";
+                document.cookie = "googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;domain=" + location.hostname;
+                return;
+            }
+            document.cookie = "googtrans=/en/" + target + ";path=/";
+            window.googleTranslateElementInit = function () {
+                new google.translate.TranslateElement({
+                    pageLanguage: "en",
+                    includedLanguages: "zh-CN,ms,fr,ja,ko,es",
+                    autoDisplay: false
+                }, "google_translate_element");
+            };
+            var s = document.createElement("script");
+            s.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+            s.async = true;
+            document.head.appendChild(s);
+        })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,41 @@
+﻿@{
+    ViewData["Title"] = T["footer.privacy"];
+}
+
+<h2 class="mb-3"><i class="bi bi-shield-check me-2"></i>@T["footer.privacy"]</h2>
+
+<div class="card pw-card p-4 mb-3">
+    <h5>What we keep about you</h5>
+    <ul class="text-muted mb-0">
+        <li>Your account: username, email, password (stored as an unreadable hash), country, bio, birthday and gender if you add them.</li>
+        <li>Your learning: quizzes, XP, gems, streak, purchases and VIP membership.</li>
+        <li>Your activity: posts, comments, messages to friends, reports and support tickets.</li>
+        <li>We never store card numbers or card security codes.</li>
+    </ul>
+</div>
+
+<div class="card pw-card p-4 mb-3">
+    <h5>Cookies</h5>
+    <p class="text-muted">LinguaSphere only uses the small files that the site needs to work. We do not use advertising or tracking cookies.</p>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Name</th><th>What it is for</th><th>How long</th></tr></thead>
+            <tbody>
+                <tr><td><code>.AspNetCore.Cookies</code></td><td>Keeps you logged in</td><td>Until you log out (up to 8 hours, or longer if you tick "Remember me")</td></tr>
+                <tr><td><code>.AspNetCore.Session</code></td><td>Carries short messages between pages, for example your quiz result</td><td>2 hours without activity</td></tr>
+                <tr><td><code>.AspNetCore.Antiforgery</code></td><td>Protects forms from fake requests</td><td>Until you close the browser</td></tr>
+                <tr><td><code>pw-lang</code></td><td>Remembers the language you chose for the website</td><td>1 year</td></tr>
+                <tr><td><code>pw-theme</code> and <code>pw-cookie-ok</code> (browser storage)</td><td>Remember dark / light mode and that you read this notice</td><td>Until you clear your browser data</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card pw-card p-4">
+    <h5>Your choices</h5>
+    <ul class="text-muted mb-0">
+        <li>Change your details any time in <strong>Profile → Edit profile</strong>.</li>
+        <li>Delete your account in <strong>Settings → Delete my account</strong>. Your personal details are removed.</li>
+        <li>Questions? Write to us in the <a asp-controller="Support" asp-action="Index">Help center</a>.</li>
+    </ul>
+</div>

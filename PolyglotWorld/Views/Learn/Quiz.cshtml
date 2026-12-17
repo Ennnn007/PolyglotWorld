@@ -1,0 +1,123 @@
+﻿@model QuizViewModel
+@{
+    ViewData["Title"] = T["quiz.title"] + " - " + Model.Lesson.Title;
+    var number = 0;
+}
+
+<a asp-action="Lesson" asp-route-id="@Model.Lesson.Id" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>@T["quiz.back"]</a>
+
+<div class="d-flex justify-content-between align-items-center my-3">
+    <h3 class="mb-0">@Model.Lesson.Title <small class="text-muted fs-6">@(Model.Type.HasValue ? "· " + T.Format("quiz.practice", T["type." + Model.Type]) : "· " + T["quiz.quizlower"])</small></h3>
+    <span class="fs-5">❤️ @(Model.IsVip ? "∞" : Model.Hearts.ToString())</span>
+</div>
+
+<form asp-action="Submit" method="post">
+    <input type="hidden" name="lessonId" value="@Model.Lesson.Id" />
+    @if (Model.Type.HasValue)
+    {
+        <input type="hidden" name="type" value="@Model.Type" />
+    }
+
+    @foreach (var q in Model.Questions)
+    {
+        number++;
+        var options = new[] { ("A", q.OptionA), ("B", q.OptionB), ("C", q.OptionC), ("D", q.OptionD) };
+
+        <div class="card pw-card p-3 mb-3">
+            <div class="mb-2">
+                <span class="badge bg-info text-dark me-1">@(T["type." + q.Type])</span>
+                <span class="badge bg-light text-dark border">+@q.XpReward XP</span>
+            </div>
+            <div class="fw-bold fs-5 mb-2 notranslate" translate="no">@number. @q.Text</div>
+
+            @if (q.Type == QuestionType.Listening && !string.IsNullOrEmpty(q.MediaPath))
+            {
+                <audio controls class="w-100 mb-2" src="@q.MediaPath"></audio>
+            }
+            else if (q.Type == QuestionType.Listening && !string.IsNullOrWhiteSpace(q.SpokenText))
+            {
+                <div class="mb-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm me-1" data-speak="@q.SpokenText" data-lang="@Model.SpeechLang" data-rate="0.9"><i class="bi bi-volume-up-fill me-1"></i>@T["quiz.play"]</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-speak="@q.SpokenText" data-lang="@Model.SpeechLang" data-rate="0.55"><i class="bi bi-hourglass-split me-1"></i>@T["quiz.slow"]</button>
+                </div>
+            }
+
+            @if (q.Type == QuestionType.MultipleChoice || q.Type == QuestionType.Listening)
+            {
+                foreach (var (letter, text) in options)
+                {
+                    if (string.IsNullOrEmpty(text)) { continue; }
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="radio" name="answers[@q.Id]" id="q@(q.Id)_@(letter)" value="@letter" />
+                        <label class="form-check-label notranslate" translate="no" for="q@(q.Id)_@(letter)">@text</label>
+                    </div>
+                }
+            }
+            else if (q.Type == QuestionType.Writing)
+            {
+                <input type="text" name="answers[@q.Id]" class="form-control" placeholder="@T["quiz.type"]" autocomplete="off" />
+            }
+            else
+            {
+                <div class="input-group">
+                    <input type="text" id="ans@(q.Id)" name="answers[@q.Id]" class="form-control" placeholder="@T["quiz.sayit"]" autocomplete="off" />
+                    <button type="button" class="btn btn-outline-success" data-mic data-target="ans@(q.Id)" data-lang="@Model.SpeechLang"><i class="bi bi-mic-fill me-1"></i>@T["quiz.speak"]</button>
+                </div>
+                <div class="form-text">@T["quiz.michelp"]</div>
+            }
+        </div>
+    }
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-send-fill me-1"></i>@T["quiz.submit"]</button>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // Listening questions without an audio file: the browser reads the sentence aloud
+        (function () {
+            var buttons = document.querySelectorAll('[data-speak]');
+            if (!window.speechSynthesis) {
+                buttons.forEach(function (b) { b.disabled = true; b.title = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["quiz.nospeech"])); });
+                return;
+            }
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    window.speechSynthesis.cancel();
+                    var u = new SpeechSynthesisUtterance(btn.getAttribute('data-speak'));
+                    u.lang = btn.getAttribute('data-lang');
+                    u.rate = parseFloat(btn.getAttribute('data-rate')) || 0.9;
+                    var voices = window.speechSynthesis.getVoices();
+                    var prefix = u.lang.split('-')[0].toLowerCase();
+                    var voice = voices.find(function (v) { return v.lang.toLowerCase() === u.lang.toLowerCase(); })
+                             || voices.find(function (v) { return v.lang.toLowerCase().indexOf(prefix) === 0; });
+                    if (voice) u.voice = voice;
+                    window.speechSynthesis.speak(u);
+                });
+            });
+        })();
+    </script>
+    <script>
+        // Speaking questions: use the browser's speech recognition when it is available
+        (function () {
+            var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            document.querySelectorAll('[data-mic]').forEach(function (btn) {
+                if (!SR) { btn.style.display = 'none'; return; }
+                btn.addEventListener('click', function () {
+                    var rec = new SR();
+                    rec.lang = btn.getAttribute('data-lang');
+                    rec.interimResults = false;
+                    rec.maxAlternatives = 1;
+                    btn.textContent = '🎙️ ' + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["quiz.listening"]));
+                    rec.onresult = function (e) {
+                        document.getElementById(btn.getAttribute('data-target')).value = e.results[0][0].transcript;
+                    };
+                    rec.onend = function () { btn.textContent = '🎤 ' + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["quiz.speak"])); };
+                    rec.onerror = function () { btn.textContent = '🎤 ' + @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["quiz.speak"])); };
+                    rec.start();
+                });
+            });
+        })();
+    </script>
+}

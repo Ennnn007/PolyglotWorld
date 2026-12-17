@@ -1,0 +1,56 @@
+﻿@model VerifyEmailViewModel
+@{
+    ViewData["Title"] = "Verify your email";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card pw-card pw-login-learner p-4">
+            <div class="text-center mb-3">
+                <div class="display-5">📧</div>
+                <h3 class="mb-1">Verify your email</h3>
+                <small class="text-muted">We sent a 6-digit code to <strong>@Model.Email</strong>. It works for 10 minutes.</small>
+            </div>
+
+            <form asp-action="VerifyEmail" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+                <input type="hidden" asp-for="Email" />
+
+                <div class="mb-3">
+                    <label asp-for="Code" class="form-label"></label>
+                    <input asp-for="Code" class="form-control form-control-lg text-center fw-bold" style="letter-spacing:.5rem; padding-left:.5rem;" onfocus="this.dataset.ph=this.placeholder;this.placeholder=''" onblur="this.placeholder=this.dataset.ph" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" autofocus />
+                    <span asp-validation-for="Code" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-check2-circle me-1"></i>Verify</button>
+            </form>
+
+            <form asp-action="ResendCode" method="post" class="text-center mt-3">
+                <input type="hidden" name="email" value="@Model.Email" />
+                <button type="submit" class="btn btn-link btn-sm text-decoration-none"><i class="bi bi-arrow-repeat me-1"></i>Send a new code</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            // sending a new code can take a few seconds: show progress and block a second click
+            document.querySelectorAll('form').forEach(function (form) {
+                var btn = form.querySelector('button[type="submit"]');
+                if (!btn) return;
+                var original = btn.innerHTML;
+                form.addEventListener('submit', function (e) {
+                    setTimeout(function () {
+                        if (e.defaultPrevented) return;
+                        btn.disabled = true;
+                        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Please wait...';
+                    }, 0);
+                });
+                window.addEventListener('pageshow', function () { btn.disabled = false; btn.innerHTML = original; });
+            });
+        })();
+    </script>
+}

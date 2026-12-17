@@ -1,0 +1,472 @@
+﻿@model PerformanceViewModel
+@using System.Globalization
+@{
+    Layout = null;
+    var inv = CultureInfo.InvariantCulture;
+
+    // ===== company details printed on the report: change them here =====
+    var companyName = "LinguaSphere";
+    var companyTagline = "Multilingual Learning Platform";
+    var logoUrl = "/images/logo.png";   // your logo (wwwroot/images/logo.png). Empty = the globe icon
+
+    var reportTitle = "Learner Performance Summary Report";
+    var hasData = Model.AttemptCount > 0;
+
+    // ----- pick the rows that fit on the paper (full list: Download CSV) -----
+    var topLearners = Model.Learners.OrderByDescending(r => r.AvgPercent).ThenByDescending(r => r.Attempts).Take(5).ToList();
+    var needAttention = Model.Learners.Where(r => r.Status == "NeedsHelp" || r.Status == "Inactive")
+                                      .OrderBy(r => r.AvgPercent).ThenBy(r => r.LastActive).ToList();
+    var attentionShown = needAttention.Take(8).ToList();
+    var lessonsWithScore = Model.Lessons.Where(l => l.AvgPercent != null).OrderBy(l => l.AvgPercent).ThenBy(l => l.Title).ToList();
+    var hardest = lessonsWithScore.Take(6).ToList();
+    var easiest = lessonsWithScore.LastOrDefault();
+
+    string StatusColor(string s) => s == "Excellent" ? "#1e8e4e" : s == "Good" ? "#3f6d9a" : s == "Inactive" ? "#6b7780" : "#d23c41";
+    string ScoreColor(int p) => p >= 80 ? "#1e8e4e" : p >= 60 ? "#3f6d9a" : "#d23c41";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@companyName - @reportTitle - @Model.ScopeLabel</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #e9edf1;
+            color: #222;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* ---------- toolbar (screen only) ---------- */
+        .rp-toolbar {
+            position: sticky; top: 0; z-index: 10;
+            background: #fff; border-bottom: 1px solid #d5dbe0;
+            padding: 10px 16px;
+            display: flex; flex-wrap: wrap; gap: 8px;
+            align-items: center; justify-content: space-between;
+        }
+        .rp-toolbar .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .rp-toolbar a, .rp-toolbar button, .rp-toolbar select {
+            font: inherit; font-size: 14px; padding: 6px 12px;
+            border: 1px solid #b8c2cb; border-radius: 6px;
+            background: #fff; color: #222; text-decoration: none; cursor: pointer;
+        }
+        .rp-toolbar .primary { background: #5f8fba; border-color: #5f8fba; color: #fff; font-weight: 600; }
+        .rp-toolbar .hint { font-size: 12px; color: #6b7780; }
+
+        /* ---------- paper ---------- */
+        .rp-page {
+            position: relative; width: 210mm; height: 296mm;
+            margin: 18px auto; background: #fff; overflow: hidden;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.18);
+            break-after: page; page-break-after: always;
+        }
+        .rp-page.rp-last { break-after: auto; page-break-after: auto; }
+
+        /* ---------- page 1: banner ---------- */
+        .rp-banner { position: relative; height: 270px; }
+        .rp-banner svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .rp-title-wrap { position: absolute; left: 34px; top: 30px; width: 300px; color: #fff; }
+        .rp-title { font-size: 31px; font-weight: 800; line-height: 1.12; margin: 0 0 12px; text-shadow: 0 2px 4px rgba(0,0,0,0.25); }
+        .rp-desc { font-size: 11.5px; line-height: 1.42; margin: 0; }
+
+        .rp-logo {
+            position: absolute; right: 30px; top: 26px;
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(255,255,255,0.93); border-radius: 40px; padding: 6px 20px 6px 6px;
+        }
+        .rp-logo .mark {
+            width: 52px; height: 52px; border-radius: 50%; background: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; overflow: hidden;
+        }
+        .rp-logo .mark img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+        .rp-logo .name { font-weight: 800; font-size: 17px; color: #0b3d5c; }
+
+        /* ---------- sections ---------- */
+        .rp-body { padding: 8px 36px 0; }
+        .rp-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 14px; }
+        .rp-sec { min-width: 0; }
+        .rp-sec.wide { grid-column: 1 / -1; }
+        .rp-pill {
+            display: block; color: #fff; font-weight: 700; font-size: 14px;
+            padding: 6px 18px; border-radius: 12px; margin-bottom: 8px; box-shadow: 5px 0 0 #d4d4d4;
+        }
+        .rp-pill.dark { background: #0d0d0d; }
+        .rp-pill.blue { background: linear-gradient(90deg, #8bb4d7, #3f6d9a); }
+        .rp-list { margin: 0; padding-left: 22px; font-size: 12.5px; line-height: 1.75; }
+        .rp-chart { position: relative; height: 150px; }
+        .rp-chart.short { height: 135px; }
+        .rp-card { border: 1px solid #e3e8ec; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 4px 0; }
+
+        .rp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .rp-table th, .rp-table td { padding: 4px 10px; border-bottom: 1px solid #e3e8ec; text-align: left; }
+        .rp-table th { background: #eaf2f9; font-weight: 700; }
+        .rp-table .num { text-align: right; }
+        .rp-table tr.hl td { background: #f1f1f1; font-weight: 700; }
+        .rp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+        .rp-muted { color: #777; font-size: 12px; padding: 8px 12px; }
+
+        /* ---------- page 2 ---------- */
+        .rp-strip {
+            height: 58px; background: linear-gradient(90deg, #8bb4d7, #3f6d9a);
+            border-bottom: 5px solid #0d0d0d; color: #fff;
+            display: flex; align-items: center; justify-content: space-between; padding: 0 36px;
+        }
+        .rp-strip .co { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+        .rp-strip .co .lg { width: 40px; height: 40px; border-radius: 50%; background: #fff; object-fit: contain; padding: 3px; }
+        .rp-strip .ti { font-size: 12px; text-align: right; line-height: 1.35; }
+        .rp-body2 { padding: 14px 36px 0; }
+        .rp-body2 .rp-sec { margin-bottom: 12px; }
+        .rp-note { font-size: 11px; color: #666; padding: 4px 12px 6px; }
+
+        .rp-sign { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; margin-top: 10px; }
+        .rp-sign .line { border-top: 1px solid #000; margin-top: 40px; padding-top: 3px; font-size: 11.5px; }
+        .rp-end { font-size: 10px; color: #666; text-align: center; margin-top: 12px; }
+        .rp-footer {
+            position: absolute; left: 36px; right: 36px; bottom: 14px;
+            display: flex; justify-content: space-between; gap: 12px;
+            font-size: 10px; color: #666; border-top: 1px solid #cfd6dc; padding-top: 5px;
+        }
+
+        @@page { size: A4; margin: 0; }
+        @@media print {
+            body { background: #fff; }
+            .rp-toolbar { display: none !important; }
+            .rp-page { margin: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ================= toolbar (not printed) ================= -->
+    <div class="rp-toolbar">
+        <div class="group">
+            <a asp-action="Index" asp-route-courseId="@Model.CourseId">&larr; Learner performance</a>
+            <form method="get" asp-action="Report" style="margin:0">
+                <select name="courseId" onchange="this.form.submit()">
+                    <option value="">@(Model.ScopeLabel == "All courses" ? "All courses" : "All my courses")</option>
+                    @foreach (var c in Model.Courses)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == Model.CourseId)">@c.Title</option>
+                    }
+                </select>
+            </form>
+        </div>
+        <div class="group">
+            <span class="hint">Paper: A4. Tip: in the print window, choose "Save as PDF" to keep a copy.</span>
+            <a asp-action="Export" asp-route-courseId="@Model.CourseId">⬇ Download CSV</a>
+            <button type="button" class="primary" onclick="window.print()">🖨 Print / Save as PDF</button>
+        </div>
+    </div>
+
+    <!-- ======================================================= PAGE 1 ======================================================= -->
+    <div class="rp-page">
+        <div class="rp-banner">
+            <svg viewBox="0 0 794 270" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="gPhoto" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3c4d0" /><stop offset="1" stop-color="#e8eef3" /></linearGradient>
+                    <linearGradient id="gBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8bb4d7" /><stop offset="1" stop-color="#3f6d9a" /></linearGradient>
+                </defs>
+                <rect width="794" height="270" fill="url(#gPhoto)" />
+                <circle cx="650" cy="30" r="95" fill="#ffffff" opacity="0.25" />
+                <circle cx="735" cy="135" r="62" fill="#ffffff" opacity="0.2" />
+                <path d="M0 160 C 160 105, 300 235, 480 155 S 700 105 794 143 L794 270 L0 270 Z" fill="#c5d8e9" />
+                <path d="M0 190 C 160 135, 300 265, 480 185 S 700 135 794 173 L794 270 L0 270 Z" fill="#0c0c0c" />
+                <path d="M0 250 C 150 267, 300 227, 480 250 S 700 270 794 240 L794 270 L0 270 Z" fill="#ffffff" />
+                <circle cx="120" cy="82" r="262" fill="url(#gBlue)" />
+            </svg>
+
+            <div class="rp-title-wrap">
+                <h1 class="rp-title">Learner Performance Summary Report</h1>
+                <p class="rp-desc">
+                    This report summarises how learners are doing in <strong>@Model.ScopeLabel</strong>:
+                    quiz results, learning activity, the lessons that are hardest and the learners who need your attention.
+                </p>
+            </div>
+
+            <div class="rp-logo">
+                <div class="mark">
+                    @if (!string.IsNullOrWhiteSpace(logoUrl))
+                    {
+                        <img src="@logoUrl" alt="" />
+                    }
+                    else
+                    {
+                        <span>🌐</span>
+                    }
+                </div>
+                <div class="name">@companyName</div>
+            </div>
+        </div>
+
+        <div class="rp-body">
+            <div class="rp-grid">
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Report Overview</span>
+                    <ul class="rp-list">
+                        <li>Platform : @companyName</li>
+                        <li>Scope : @Model.ScopeLabel</li>
+                        <li>Courses covered : @Model.CourseCount</li>
+                        <li>Lessons with a quiz : @Model.GradedLessonCount</li>
+                        <li>@Model.GeneratedByRole : @Model.GeneratedBy</li>
+                        <li>Generated : @Model.GeneratedAt.ToString("dd MMM yyyy, HH:mm", inv)</li>
+                    </ul>
+                </div>
+
+                <div class="rp-sec">
+                    <span class="rp-pill dark">Key Figures</span>
+                    <div class="rp-card">
+                        <table class="rp-table">
+                            <tr class="hl"><td>Learners</td><td class="num">@Model.LearnerCount</td></tr>
+                            <tr><td>Quiz attempts</td><td class="num">@Model.AttemptCount.ToString("N0", inv)</td></tr>
+                            <tr class="hl"><td>Average score</td><td class="num">@Model.AvgPercent%</td></tr>
+                            <tr><td>Attempts passed (60%+)</td><td class="num">@Model.PassRatePercent%</td></tr>
+                            <tr class="hl"><td>Active this week</td><td class="num">@Model.ActiveLearners7Days</td></tr>
+                            <tr><td>Learners needing attention</td><td class="num">@Model.NeedAttentionCount</td></tr>
+                        </table>
+                    </div>
+                </div>
+
+                @if (hasData)
+                {
+                    <div class="rp-sec">
+                        <span class="rp-pill blue">Learning Activity (Last 14 Days)</span>
+                        <div class="rp-chart"><canvas id="chActivity"></canvas></div>
+                    </div>
+
+                    <div class="rp-sec">
+                        <span class="rp-pill blue">Learners by Average Score</span>
+                        <div class="rp-chart"><canvas id="chDistribution"></canvas></div>
+                    </div>
+
+                    <div class="rp-sec wide">
+                        <span class="rp-pill dark">Average Score per Lesson (%)</span>
+                        <div class="rp-chart short"><canvas id="chLessons"></canvas></div>
+                    </div>
+                }
+                else
+                {
+                    <div class="rp-sec wide">
+                        <span class="rp-pill blue">Learning Activity</span>
+                        <div class="rp-card"><div class="rp-muted">No quiz attempts yet. When learners take quizzes in @(Model.ScopeLabel.ToLowerInvariant()), their results will appear here.</div></div>
+                    </div>
+                }
+
+            </div>
+        </div>
+
+        <div class="rp-footer">
+            <span>@companyName · @reportTitle · @Model.ScopeLabel · Confidential</span>
+            <span>Report no. @Model.ReportNo · Page 1 of 2</span>
+        </div>
+    </div>
+
+    <!-- ======================================================= PAGE 2 ======================================================= -->
+    <div class="rp-page rp-last">
+        <div class="rp-strip">
+            <div class="co">
+                @if (!string.IsNullOrWhiteSpace(logoUrl))
+                {
+                    <img class="lg" src="@logoUrl" alt="" />
+                }
+                else
+                {
+                    <span>🌐</span>
+                }
+                @companyName
+            </div>
+            <div class="ti"><strong>@reportTitle</strong><br />@Model.ScopeLabel · generated @Model.GeneratedAt.ToString("dd MMM yyyy, HH:mm", inv)</div>
+        </div>
+
+        <div class="rp-body2">
+
+            <div class="rp-sec">
+                <span class="rp-pill dark">Top Learners (by average score)</span>
+                <div class="rp-card">
+                    @if (!topLearners.Any())
+                    {
+                        <div class="rp-muted">No learner has taken a quiz yet.</div>
+                    }
+                    else
+                    {
+                        <table class="rp-table">
+                            <thead><tr><th>#</th><th>Learner</th><th class="num">Average</th><th class="num">Best</th><th class="num">Attempts</th><th class="num">Lessons passed</th><th class="num">XP</th></tr></thead>
+                            <tbody>
+                                @foreach (var l in topLearners.Select((x, i) => new { x, i }))
+                                {
+                                    <tr>
+                                        <td>@(l.i + 1)</td>
+                                        <td>@l.x.Username</td>
+                                        <td class="num"><strong style="color:@ScoreColor(l.x.AvgPercent)">@l.x.AvgPercent%</strong></td>
+                                        <td class="num">@l.x.BestPercent%</td>
+                                        <td class="num">@l.x.Attempts</td>
+                                        <td class="num">@l.x.LessonsPassed / @l.x.TotalLessons</td>
+                                        <td class="num">@l.x.Xp.ToString("N0", inv)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+
+            <div class="rp-sec">
+                <span class="rp-pill blue">Learners Who Need Attention (average below 60% or inactive 7+ days)</span>
+                <div class="rp-card">
+                    @if (!attentionShown.Any())
+                    {
+                        <div class="rp-muted">Everyone is on track. 🎉</div>
+                    }
+                    else
+                    {
+                        <table class="rp-table">
+                            <thead><tr><th>Learner</th><th class="num">Average</th><th class="num">Attempts</th><th>Last active</th><th>Status</th></tr></thead>
+                            <tbody>
+                                @foreach (var r in attentionShown)
+                                {
+                                    <tr>
+                                        <td>@r.Username</td>
+                                        <td class="num"><strong style="color:@ScoreColor(r.AvgPercent)">@r.AvgPercent%</strong></td>
+                                        <td class="num">@r.Attempts</td>
+                                        <td>@r.LastActive.ToString("dd MMM yyyy", inv)</td>
+                                        <td><span class="rp-dot" style="background:@StatusColor(r.Status)"></span>@PerformanceUi.BadgeText(r.Status)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (needAttention.Count > attentionShown.Count)
+                        {
+                            <div class="rp-note">Showing @attentionShown.Count of @needAttention.Count learners. Use "Download CSV" for the full list.</div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <div class="rp-sec">
+                <span class="rp-pill dark">Lessons Learners Find Hardest (lowest average first)</span>
+                <div class="rp-card">
+                    @if (!hardest.Any())
+                    {
+                        <div class="rp-muted">No lesson has been attempted yet.</div>
+                    }
+                    else
+                    {
+                        <table class="rp-table">
+                            <thead><tr><th>Course</th><th>Lesson</th><th class="num">Learners</th><th class="num">Attempts</th><th class="num">Average</th><th class="num">Passed</th></tr></thead>
+                            <tbody>
+                                @foreach (var l in hardest)
+                                {
+                                    <tr>
+                                        <td>@l.CourseTitle</td>
+                                        <td>@l.Title</td>
+                                        <td class="num">@l.Learners</td>
+                                        <td class="num">@l.Attempts</td>
+                                        <td class="num"><strong style="color:@ScoreColor(l.AvgPercent.GetValueOrDefault())">@l.AvgPercent%</strong></td>
+                                        <td class="num">@(l.PassRatePercent == null ? "-" : l.PassRatePercent + "%")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (lessonsWithScore.Count > hardest.Count)
+                        {
+                            <div class="rp-note">Showing @hardest.Count of @lessonsWithScore.Count attempted lessons.</div>
+                        }
+                    }
+                </div>
+            </div>
+
+            @if (hasData)
+            {
+                <div class="rp-sec">
+                    <span class="rp-pill blue">Highlights</span>
+                    <ul class="rp-list">
+                        <li>@Model.ActiveLearners7Days of @Model.LearnerCount learners studied in the last 7 days.</li>
+                        @if (hardest.Any() && hardest[0].AvgPercent < 60)
+                        {
+                            <li>"@hardest[0].Title" has the lowest average (@hardest[0].AvgPercent%) - consider adding an explanation or easier questions.</li>
+                        }
+                        @if (easiest != null && easiest != hardest.FirstOrDefault())
+                        {
+                            <li>"@easiest.Title" has the highest average (@easiest.AvgPercent%).</li>
+                        }
+                        @if (Model.NeedAttentionCount > 0)
+                        {
+                            <li>@Model.NeedAttentionCount learner(s) should be followed up.</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <div class="rp-sign">
+                <div class="line">Prepared by: @Model.GeneratedBy (@Model.GeneratedByRole)</div>
+                <div class="line">Approved by (name, signature and date)</div>
+            </div>
+            <div class="rp-end">End of report. Figures come from the @companyName quiz records for @Model.ScopeLabel. Dates and times are in the server's local time.</div>
+        </div>
+
+        <div class="rp-footer">
+            <span>@companyName · @reportTitle · @Model.ScopeLabel · Confidential</span>
+            <span>Report no. @Model.ReportNo · Page 2 of 2</span>
+        </div>
+    </div>
+
+    @if (hasData)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                var d = @Html.Raw(Model.ChartsJson);
+
+                Chart.defaults.animation = false;          // charts are already drawn when the page is printed
+                Chart.defaults.devicePixelRatio = 2;       // sharp on paper
+                Chart.defaults.font.family = '"Segoe UI", Arial, sans-serif';
+                Chart.defaults.font.size = 10;
+                Chart.defaults.color = '#333';
+
+                var light = '#c5d8e9', mid = '#6b9bc6', dark = '#111';
+                var green = '#4f7fae', blue = '#9ec2e1', gold = '#f5b301', red = '#e5484d';
+                var legend = { position: 'bottom', labels: { boxWidth: 10, font: { size: 9 } } };
+                var yInt = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,0.08)' } };
+
+                // 1. activity of the last 14 days: bars = quizzes taken, line = active learners
+                new Chart(document.getElementById('chActivity'), {
+                    data: {
+                        labels: d.activity.labels,
+                        datasets: [
+                            { type: 'bar', label: 'Quizzes taken', data: d.activity.attempts, backgroundColor: light, order: 2 },
+                            { type: 'line', label: 'Active learners', data: d.activity.activeLearners, borderColor: dark, backgroundColor: dark, tension: 0.3, pointRadius: 2, order: 1 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend }, scales: { y: yInt, x: { grid: { display: false }, ticks: { maxTicksLimit: 7, autoSkip: true } } } }
+                });
+
+                // 2. learners grouped by average score
+                new Chart(document.getElementById('chDistribution'), {
+                    type: 'doughnut',
+                    data: { labels: d.distribution.labels, datasets: [{ data: d.distribution.values, backgroundColor: [red, gold, blue, green] }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 9 } } } } }
+                });
+
+                // 3. average score per lesson
+                new Chart(document.getElementById('chLessons'), {
+                    type: 'bar',
+                    data: {
+                        labels: d.lessons.labels,
+                        datasets: [{
+                            data: d.lessons.values,
+                            backgroundColor: d.lessons.values.map(function (v) { return v >= 80 ? green : v >= 60 ? blue : red; })
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100, grid: { color: 'rgba(0,0,0,0.08)' } }, x: { grid: { display: false } } } }
+                });
+            })();
+        </script>
+    }
+</body>
+</html>

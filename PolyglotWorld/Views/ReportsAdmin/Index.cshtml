@@ -1,0 +1,50 @@
+﻿@model ReportsAdminIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Reports";
+    int Count(ReportStatus s) => Model.Counts.TryGetValue(s, out var n) ? n : 0;
+    string Badge(ReportStatus s) => s switch { ReportStatus.Pending => "bg-warning text-dark", ReportStatus.Reviewed => "bg-info text-dark", ReportStatus.Dismissed => "bg-secondary", _ => "bg-success" };
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-flag me-2"></i>Reports</h2>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="SupportAdmin" asp-action="Index"><i class="bi bi-headset me-1"></i>Support desk</a>
+</div>
+
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Status == "pending" ? "active" : "")" asp-action="Index" asp-route-status="pending">Pending <span class="badge bg-light text-dark">@Count(ReportStatus.Pending)</span></a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Status == "actiontaken" ? "active" : "")" asp-action="Index" asp-route-status="actiontaken">Action taken <span class="badge bg-light text-dark">@Count(ReportStatus.ActionTaken)</span></a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Status == "dismissed" ? "active" : "")" asp-action="Index" asp-route-status="dismissed">Dismissed <span class="badge bg-light text-dark">@Count(ReportStatus.Dismissed)</span></a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Status == "reviewed" ? "active" : "")" asp-action="Index" asp-route-status="reviewed">Reviewed <span class="badge bg-light text-dark">@Count(ReportStatus.Reviewed)</span></a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Status == "all" ? "active" : "")" asp-action="Index" asp-route-status="all">All</a></li>
+</ul>
+
+@if (!Model.Reports.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">No reports here.</div>
+}
+else
+{
+    <div class="card pw-card p-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>#</th><th>What</th><th>Reported user</th><th>Reason</th><th>By</th><th>When</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Reports)
+                    {
+                        <tr>
+                            <td>@r.Id</td>
+                            <td>@r.Type</td>
+                            <td>@(Model.Users.TryGetValue(r.TargetUserId, out var u) ? u.Username : "(unknown)")</td>
+                            <td>@r.Reason</td>
+                            <td>@r.Reporter?.Username</td>
+                            <td class="text-muted small">@TimeText.Ago(r.CreatedAt)</td>
+                            <td><span class="badge @Badge(r.Status)">@r.Status</span></td>
+                            <td class="text-end"><a class="btn btn-sm btn-outline-success" asp-action="Details" asp-route-id="@r.Id"><i class="bi bi-search me-1"></i>Review</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

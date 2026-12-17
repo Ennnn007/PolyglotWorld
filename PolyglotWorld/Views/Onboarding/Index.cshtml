@@ -1,0 +1,300 @@
+﻿@model OnboardingViewModel
+@{
+    ViewData["Title"] = Model.IsFirstTime ? T["ob.welcome"] : T["set.mylangs"];
+
+    (string Title, string Hint, int Bars) LevelInfo(CourseLevel level) => level switch
+    {
+        CourseLevel.Beginner => (T["level.Beginner"], T["ob.hint.Beginner"], 1),
+        CourseLevel.Intermediate => (T["level.Intermediate"], T["ob.hint.Intermediate"], 2),
+        _ => (T["level.Advanced"], T["ob.hint.Advanced"], 3)
+    };
+
+    var goals = new[]
+    {
+        (5, T["ob.goal.5"]), (10, T["ob.goal.10"]), (15, T["ob.goal.15"]), (30, T["ob.goal.30"]), (60, T["ob.goal.60"])
+    };
+}
+
+<style>
+    .pw-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+    @@media (max-width: 575.98px) { .pw-levels { grid-template-columns: 1fr; } }
+
+    .pw-level { position: relative; display: flex; flex-direction: column; gap: .15rem; height: 100%;
+                padding: .9rem 1rem; border-radius: var(--pw-radius); border: 1.5px solid var(--pw-border);
+                background: var(--pw-surface); color: var(--pw-text); cursor: pointer;
+                transition: transform .2s var(--pw-ease), border-color .2s, background-color .2s, box-shadow .2s; }
+    .pw-level:hover { transform: translateY(-2px); border-color: rgba(var(--pw-accent-rgb), .75); box-shadow: var(--pw-shadow); }
+    .btn-check:checked + .pw-level { border-color: var(--pw-accent-2); background: rgba(var(--pw-accent-rgb), .16);
+                                     box-shadow: 0 0 0 3px rgba(var(--pw-accent-rgb), .28); }
+    .btn-check:focus-visible + .pw-level { outline: 2px solid var(--pw-accent); outline-offset: 2px; }
+
+    .pw-level-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; margin-bottom: .35rem; }
+    .pw-level-bars span { width: 6px; border-radius: 3px; background: var(--pw-border); }
+    .pw-level-bars span.on { background: var(--pw-grad); }
+
+    .pw-level-tick { position: absolute; top: .65rem; right: .75rem; color: var(--pw-accent-strong);
+                     opacity: 0; transform: scale(.6); transition: opacity .2s, transform .3s var(--pw-spring); }
+    .btn-check:checked + .pw-level .pw-level-tick { opacity: 1; transform: scale(1); }
+</style>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+
+        <div class="text-center mb-3">
+            <h2>@(Model.IsFirstTime ? T["ob.welcomeh"] : T["ob.updateh"])</h2>
+            <p class="text-muted mb-0">@(Model.IsFirstTime ? T["ob.sub1"] : T["ob.sub2"])</p>
+        </div>
+
+        <!-- progress -->
+        <div class="mb-3">
+            <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>@Html.Raw(T.Format("ob.step", "<strong id=\"stepNum\">1</strong>"))</span>
+                <span id="stepTitle"></span>
+            </div>
+            <div class="progress" style="height: 10px;"><div id="wizardBar" class="progress-bar bg-success" style="width: 25%"></div></div>
+        </div>
+
+        <form asp-action="Index" method="post" id="wizardForm">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div asp-validation-summary="All" class="alert alert-danger py-2"></div>
+            }
+            <div id="stepError" class="alert alert-warning py-2" style="display:none;"><i class="bi bi-exclamation-triangle me-1"></i><span></span></div>
+
+            <!-- Step 1 -->
+            <div class="card pw-card p-4 mb-3 wizard-step" data-step="1" data-title="@T["ob.t1"]">
+                <h5 class="mb-1"><span class="badge bg-success me-2">1</span>@T["ob.q1"]</h5>
+                @if (Model.IsVip)
+                {
+                    <p class="text-muted small">@Html.Raw(T["ob.vipnote"])</p>
+                }
+                else
+                {
+                    <p class="text-muted small mb-2">@Html.Raw(T["ob.freenote"])</p>
+                    <div class="alert alert-warning py-2 small">
+                        <i class="bi bi-gem me-1"></i>@Html.Raw(T.Format("ob.wantvip", "<a class=\"alert-link\" href=\"" + Url.Action("Index", "Vip") + "\">" + T["vip.get"] + "</a>"))
+                    </div>
+                }
+                <div class="row g-2">
+                    @foreach (var l in Model.Languages)
+                    {
+                        var locked = Model.LockedIds.Contains(l.Id);
+                        var done = Model.CompletedIds.Contains(l.Id);
+                        <div class="col-6 col-md-4">
+                            @if (locked)
+                            {
+                                <input type="hidden" name="LearningIds" value="@l.Id" />
+                            }
+                            <input type="checkbox" class="btn-check learn-box" name="LearningIds" value="@l.Id" id="learn@(l.Id)"
+                                   autocomplete="off" data-id="@l.Id" data-locked="@(locked ? "1" : "0")" data-completed="@(done ? "1" : "0")"
+                                   checked="@Model.LearningIds.Contains(l.Id)" disabled="@locked" />
+                            <label class="btn btn-outline-success w-100 text-start py-2" for="learn@(l.Id)">
+                                <span class="fs-4 me-1">@l.FlagEmoji</span> <strong>@l.Name</strong>
+                                <div class="small opacity-75">@l.NativeName</div>
+                                @if (locked)
+                                {
+                                    <div class="small"><span class="badge bg-secondary">@T["ob.inprogress"]</span></div>
+                                }
+                                else if (done)
+                                {
+                                    <div class="small"><span class="badge bg-success">@T["ob.completed"]</span></div>
+                                }
+                            </label>
+                        </div>
+                    }
+                </div>
+                <div class="small text-muted mt-2">@T["ob.legend"]</div>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="card pw-card p-4 mb-3 wizard-step" data-step="2" data-title="@T["ob.t2"]" style="display:none;">
+                <h5 class="mb-1"><span class="badge bg-primary me-2">2</span>@T["ob.q2"]</h5>
+                <p class="text-muted small">@T["ob.q2d"]</p>
+                <div class="row g-2">
+                    @foreach (var l in Model.Languages)
+                    {
+                        <div class="col-6 col-md-4">
+                            <input type="checkbox" class="btn-check speak-box" name="SpokenIds" value="@l.Id" id="speak@(l.Id)"
+                                   autocomplete="off" data-id="@l.Id" checked="@Model.SpokenIds.Contains(l.Id)" />
+                            <label class="btn btn-outline-primary w-100 text-start py-2" for="speak@(l.Id)">
+                                <span class="fs-4 me-1">@l.FlagEmoji</span> <strong>@l.Name</strong>
+                                <div class="small opacity-75">@l.NativeName</div>
+                            </label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="card pw-card p-4 mb-3 wizard-step" data-step="3" data-title="@T["ob.t3"]" style="display:none;">
+                <h5 class="mb-1"><span class="badge bg-warning text-dark me-2">3</span>@T["ob.q3"]</h5>
+                <p class="text-muted small">@T["ob.q3d"]</p>
+                <div id="levelEmpty" class="text-muted">@T["ob.levelempty"]</div>
+                @foreach (var l in Model.Languages)
+                {
+                    var current = Model.Levels.TryGetValue(l.Id, out var lv) ? lv : CourseLevel.Beginner;
+                    <div class="level-row mb-4" id="levelRow@(l.Id)" style="display:none;">
+                        <div class="fw-bold mb-2"><span class="fs-4 me-1">@l.FlagEmoji</span> @l.Name</div>
+                        <div class="pw-levels">
+                            @foreach (var level in Enum.GetValues<CourseLevel>())
+                            {
+                                var info = LevelInfo(level);
+                                var inputId = $"level{l.Id}_{level}";
+                                <input type="radio" class="btn-check" name="Levels[@l.Id]" value="@level" id="@inputId"
+                                       autocomplete="off" checked="@(level == current)" />
+                                <label class="pw-level" for="@inputId">
+                                    <i class="bi bi-check-circle-fill pw-level-tick"></i>
+                                    <span class="pw-level-bars" aria-hidden="true">
+                                        @for (var b = 1; b <= 3; b++)
+                                        {
+                                            <span class="@(b <= info.Bars ? "on" : "")" style="height:@(b * 6)px"></span>
+                                        }
+                                    </span>
+                                    <strong>@info.Title</strong>
+                                    <span class="small text-muted">@info.Hint</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Step 4 -->
+            <div class="card pw-card p-4 mb-3 wizard-step" data-step="4" data-title="@T["ob.t4"]" style="display:none;">
+                <h5 class="mb-1"><span class="badge bg-info text-dark me-2">4</span>@T["ob.q4"]</h5>
+                <p class="text-muted small">@T["ob.q4d"]</p>
+                <div class="row g-2">
+                    @foreach (var (minutes, label) in goals)
+                    {
+                        <div class="col-6 col-md">
+                            <input type="radio" class="btn-check" name="DailyGoalMinutes" value="@minutes" id="goal@(minutes)"
+                                   autocomplete="off" checked="@(Model.DailyGoalMinutes == minutes)" />
+                            <label class="btn btn-outline-secondary w-100 py-2" for="goal@(minutes)">
+                                <strong>@T.Format("ob.min", minutes)</strong>
+                                <div class="small">@label</div>
+                            </label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- navigation buttons -->
+            <div class="d-flex justify-content-between align-items-center">
+                <button type="button" id="btnBack" class="btn btn-outline-secondary btn-lg" style="visibility:hidden;"><i class="bi bi-arrow-left me-1"></i>@T["ob.back"]</button>
+                <button type="button" id="btnNext" class="btn btn-success btn-lg">@T["ob.next"]<i class="bi bi-arrow-right ms-1"></i></button>
+                <button type="submit" id="btnFinish" class="btn btn-success btn-lg" style="display:none;"><i class="bi bi-check2-circle me-1"></i>@(Model.IsFirstTime ? T["rank.start"] : T["pe.save"])</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var total = 4, current = 1;
+            var steps = document.querySelectorAll('.wizard-step');
+            var learnBoxes = document.querySelectorAll('.learn-box');
+            var speakBoxes = document.querySelectorAll('.speak-box');
+            var emptyText = document.getElementById('levelEmpty');
+            var btnBack = document.getElementById('btnBack');
+            var btnNext = document.getElementById('btnNext');
+            var btnFinish = document.getElementById('btnFinish');
+            var errBox = document.getElementById('stepError');
+            var maxActive = @Model.MaxActive;          // free: 1, VIP: 2 (finished languages do not count)
+            var isVip = @(Model.IsVip ? "true" : "false");
+
+            function activeBoxes() {
+                return Array.prototype.filter.call(learnBoxes, function (b) {
+                    return b.checked && b.getAttribute('data-completed') !== '1';
+                });
+            }
+
+            // too many unfinished languages: swap out an older choice (not a locked one), or undo the click
+            learnBoxes.forEach(function (b) {
+                b.addEventListener('change', function () {
+                    if (!b.checked || b.getAttribute('data-completed') === '1') return;
+                    var act = activeBoxes();
+                    while (act.length > maxActive) {
+                        var other = act.filter(function (x) { return x !== b && !x.disabled; })[0];
+                        if (!other) {
+                            b.checked = false;
+                            problem(isVip
+                                ? @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["ob.vipmax"]))
+                                : @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["ob.freemax"])));
+                            break;
+                        }
+                        other.checked = false;
+                        act = activeBoxes();
+                    }
+                });
+            });
+
+            // ---- a language cannot be both "I speak it" and "I want to learn it"; show level rows ----
+            function refreshLanguages() {
+                var anyLearn = false;
+                learnBoxes.forEach(function (box) {
+                    var id = box.getAttribute('data-id');
+                    var speak = document.getElementById('speak' + id);
+                    document.getElementById('levelRow' + id).style.display = box.checked ? '' : 'none';
+                    if (box.checked) { anyLearn = true; speak.checked = false; }
+                    speak.disabled = box.checked;
+                    document.querySelector('label[for="speak' + id + '"]').style.opacity = box.checked ? '0.4' : '';
+                });
+                emptyText.style.display = anyLearn ? 'none' : '';
+
+                speakBoxes.forEach(function (box) {
+                    var id = box.getAttribute('data-id');
+                    var learn = document.getElementById('learn' + id);
+                    if (box.checked) { learn.checked = false; }
+                    learn.disabled = box.checked || learn.getAttribute('data-locked') === '1';
+                    document.querySelector('label[for="learn' + id + '"]').style.opacity = box.checked ? '0.4' : '';
+                });
+            }
+
+            // ---- wizard ----
+            function show(n) {
+                current = n;
+                steps.forEach(function (s) {
+                    s.style.display = (parseInt(s.getAttribute('data-step'), 10) === n) ? '' : 'none';
+                });
+                var active = document.querySelector('.wizard-step[data-step="' + n + '"]');
+                document.getElementById('stepNum').textContent = n;
+                document.getElementById('stepTitle').textContent = active.getAttribute('data-title');
+                document.getElementById('wizardBar').style.width = (n * 100 / total) + '%';
+
+                btnBack.style.visibility = n === 1 ? 'hidden' : 'visible';
+                btnNext.style.display = n === total ? 'none' : '';
+                btnFinish.style.display = n === total ? '' : 'none';
+                errBox.style.display = 'none';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            function problem(message) {
+                errBox.querySelector('span').textContent = message;
+                errBox.style.display = '';
+            }
+
+            btnNext.addEventListener('click', function () {
+                if (current === 1 && !document.querySelector('.learn-box:checked')) {
+                    return problem(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["ob.need1"])));
+                }
+                if (current === 2 && !document.querySelector('.speak-box:checked')) {
+                    return problem(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["ob.need2"])));
+                }
+                show(current + 1);
+            });
+
+            btnBack.addEventListener('click', function () { show(current - 1); });
+
+            // Enter should go to the next step, not submit the form early
+            document.getElementById('wizardForm').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && current < total) { e.preventDefault(); btnNext.click(); }
+            });
+
+            learnBoxes.forEach(function (b) { b.addEventListener('change', refreshLanguages); });
+            speakBoxes.forEach(function (b) { b.addEventListener('change', refreshLanguages); });
+            refreshLanguages();
+            show(1);
+        })();
+    </script>
+}

@@ -1,0 +1,41 @@
+﻿@model FaqFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Category" class="form-label"></label>
+        <input asp-for="Category" class="form-control" list="faqCategories" placeholder="e.g. Account" />
+        <datalist id="faqCategories">
+            <option value="Account"></option>
+            <option value="Learning"></option>
+            <option value="Shop"></option>
+            <option value="Friends"></option>
+            <option value="Safety"></option>
+            <option value="General"></option>
+        </datalist>
+        <span asp-validation-for="Category" class="text-danger small"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="SortOrder" class="form-label"></label>
+        <input asp-for="SortOrder" type="number" min="0" class="form-control" />
+        <span asp-validation-for="SortOrder" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Question" class="form-label"></label>
+        <input asp-for="Question" class="form-control" />
+        <span asp-validation-for="Question" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Answer" class="form-label"></label>
+        <textarea asp-for="Answer" class="form-control" rows="5" maxlength="2000"></textarea>
+        <span asp-validation-for="Answer" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsPublished" class="form-check-input" />
+            <label asp-for="IsPublished" class="form-check-label"></label>
+        </div>
+    </div>
+</div>

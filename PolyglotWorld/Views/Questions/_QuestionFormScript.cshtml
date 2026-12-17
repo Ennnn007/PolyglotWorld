@@ -1,0 +1,23 @@
+﻿<script>
+    // Show only the fields that match the chosen question type
+    // values: 0 = Multiple choice, 1 = Listening, 2 = Writing, 3 = Speaking
+    (function() {
+        var typeSelect = document.getElementById('questionType');
+        var audioBox = document.getElementById('audioBox');
+        var spokenBox = document.getElementById('spokenBox');
+        var choiceBox = document.getElementById('choiceBox');
+        var expectedBox = document.getElementById('expectedBox');
+
+        function refresh() {
+            var t = typeSelect.value;
+            var hasOptions = (t === '0' || t === '1');
+            audioBox.style.display = (t === '1') ? '' : 'none';
+            spokenBox.style.display = (t === '1') ? '' : 'none';
+            choiceBox.style.display = hasOptions ? '' : 'none';
+            expectedBox.style.display = hasOptions ? 'none' : '';
+        }
+
+        typeSelect.addEventListener('change', refresh);
+        refresh();
+    })();
+</script>

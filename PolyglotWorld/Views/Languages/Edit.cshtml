@@ -1,0 +1,23 @@
+﻿@model LanguageFormViewModel
+@{
+    ViewData["Title"] = "Edit language";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card pw-card p-4">
+            <h3 class="mb-3">Edit language</h3>
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post" novalidate>
+                <partial name="_Form" model="Model" />
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle me-1"></i>Save changes</button>
+                    <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

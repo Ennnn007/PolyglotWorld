@@ -1,0 +1,114 @@
+﻿@model LearnerDashboardViewModel
+@{
+    ViewData["Title"] = T["nav.dashboard"];
+    var me = Model.Learner;
+}
+
+<section class="pw-hero-learner text-white rounded-4 p-4 mb-4">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">@T.Format("dash.hello", me.Username) 👋</h2>
+            <p class="mb-0 opacity-75">@T.Format("dash.goal", me.DailyGoalMinutes)</p>
+        </div>
+        <div class="text-end">
+            <div class="fs-5 fw-bold">@T.Format("dash.rank", Model.Rank)</div>
+            @if (me.IsVip)
+            {
+                <span class="badge bg-warning text-dark">👑 VIP</span>
+            }
+            else
+            {
+
+                <a class="badge bg-warning text-dark text-decoration-none" asp-controller="Vip" asp-action="Index">👑 @T["dash.getvip"]</a>
+            }
+        </div>
+    </div>
+</section>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Shop" asp-action="Index"><div class="card pw-card pw-stat pw-link text-center p-3"><div class="pw-stat-icon">💎</div><div class="pw-stat-value">@me.Gems</div><small class="text-success"><i class="bi bi-bag-heart me-1"></i>@T["dash.openshop"]</small></div></a></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">❤️</div><div class="pw-stat-value">@me.Hearts</div><small class="text-muted">@T["stat.hearts"]</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">⭐</div><div class="pw-stat-value">@me.Stars</div><small class="text-muted">@T["stat.stars"]</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🔥</div><div class="pw-stat-value">@me.StreakDays</div><small class="text-muted">@T["stat.streak"]</small></div></div>
+</div>
+
+<div class="card pw-card p-3 mb-3">
+    <div class="d-flex justify-content-between">
+        <strong>@T.Format("dash.level", me.Level)</strong>
+        <span class="text-muted">@me.XpInLevel / 100 XP</span>
+    </div>
+    <div class="progress mt-2" style="height: 12px;">
+        <div class="progress-bar bg-success" style="width: @(me.XpInLevel)%"></div>
+    </div>
+</div>
+
+<h5 class="pw-section-title">@T["dash.start"]</h5>
+<div class="row g-3">
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Learn" asp-action="Skill" asp-route-type="Listening"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🎧</div><strong>@T["skill.listening"]</strong><small class="text-success">@T["skill.practice"]</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Learn" asp-action="Skill" asp-route-type="Speaking"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🗣️</div><strong>@T["skill.speaking"]</strong><small class="text-success">@T["skill.practice"]</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Learn" asp-action="Skill" asp-route-type="Writing"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">✍️</div><strong>@T["skill.writing"]</strong><small class="text-success">@T["skill.practice"]</small></div></a></div>
+    <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" asp-controller="Friends" asp-action="Index" asp-route-tab="find"><div class="card pw-card pw-link p-3 text-center"><div class="fs-2">🤝</div><strong>@T["dash.findfriends"]</strong><small class="text-success">@T["dash.partners"]</small></div></a></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <div class="card pw-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">📚 @T["dash.courses"]</h5><a asp-controller="Learn" asp-action="Index" class="small text-decoration-none">@T["dash.seeall"]</a></div>
+            @if (!Model.AvailableCourses.Any())
+            {
+                <p class="text-muted mb-0">@T["dash.nocourses"]</p>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var c in Model.AvailableCourses)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <strong>@c.Language?.FlagEmoji @c.Title</strong>
+                                <div class="text-muted small">@c.Level · @c.Lessons.Count lesson(s)</div>
+                            </div>
+                            <a class="btn btn-sm btn-success" asp-controller="Learn" asp-action="Course" asp-route-id="@c.Id"><i class="bi bi-play-fill me-1"></i>@T["btn.start"]</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card pw-card p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">🏆 @T["dash.leaderboard"]</h5><a asp-controller="Ranking" asp-action="Index" class="small text-decoration-none">@T["dash.fullranking"]</a></div>
+            <ul class="list-group list-group-flush">
+                @{
+                    var pos = 0;
+                }
+                @foreach (var u in Model.TopLearners)
+                {
+                    pos++;
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-2 @(u.Id == me.Id ? "pw-me" : "")">
+                        <span>@(pos == 1 ? "🥇" : pos == 2 ? "🥈" : pos == 3 ? "🥉" : pos + ".") @u.Username @(u.Id == me.Id ? T["dash.you"] : "")</span>
+                        <span class="text-muted small">@u.Xp XP</span>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="card pw-card p-3">
+            <div class="d-flex justify-content-between align-items-center"><h5 class="mb-0">🌐 @T["dash.mylanguages"]</h5><a asp-controller="Onboarding" asp-action="Index" class="small text-decoration-none">@T["btn.change"]</a></div>
+            @if (!Model.LearningLanguages.Any())
+            {
+                <p class="text-muted mb-0">@T["dash.nolang"]</p>
+            }
+            else
+            {
+                <div>
+                    @foreach (var l in Model.LearningLanguages)
+                    {
+                        <span class="pw-lang-chip">@l.Language?.FlagEmoji @l.Language?.Name · @l.Level</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

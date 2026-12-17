@@ -1,0 +1,35 @@
+﻿@model CourseFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-3">
+    <div class="col-12">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" placeholder="e.g. English for Beginners" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="LanguageId" class="form-label"></label>
+        <select asp-for="LanguageId" asp-items="Model.Languages" class="form-select">
+            <option value="">-- Select language --</option>
+        </select>
+        <span asp-validation-for="LanguageId" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Level" class="form-label"></label>
+        <select asp-for="Level" asp-items="Html.GetEnumSelectList<CourseLevel>()" class="form-select"></select>
+    </div>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="3" placeholder="What will learners learn?"></textarea>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsVipOnly" class="form-check-input" />
+            <label asp-for="IsVipOnly" class="form-check-label"></label>
+        </div>
+        <div class="form-text">VIP-only courses show a crown and can only be opened by VIP members.</div>
+    </div>
+</div>

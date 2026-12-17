@@ -1,0 +1,36 @@
+﻿@model ShopItemFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-3">
+    <div class="col-md-8">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" placeholder="e.g. Streak Freeze" />
+        <span asp-validation-for="Name" class="text-danger small"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="GemPrice" class="form-label"></label>
+        <input asp-for="GemPrice" type="number" min="1" class="form-control" />
+        <span asp-validation-for="GemPrice" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="ItemType" class="form-label"></label>
+        <select asp-for="ItemType" asp-items="Html.GetEnumSelectList<ShopItemType>()" class="form-select"></select>
+        <div class="form-text">
+            Streak Freeze, XP Booster: kept in the learner's bag and used automatically.
+            Extra Heart: gives 1 heart straight away. Badge / Profile decoration: bought once.
+        </div>
+    </div>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="2" placeholder="Tell learners what this item does"></textarea>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+    </div>
+</div>

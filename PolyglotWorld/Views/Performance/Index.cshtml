@@ -1,0 +1,221 @@
+﻿@model PerformanceViewModel
+@{
+    ViewData["Title"] = "Learner performance";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Learner performance</h2>
+    <div class="d-flex gap-2 no-print">
+        <a class="btn btn-success btn-sm" asp-action="Report" asp-route-courseId="@Model.CourseId" target="_blank"><i class="bi bi-file-earmark-bar-graph me-1"></i>Summary report</a>
+    </div>
+</div>
+
+<form method="get" class="card pw-card p-3 mb-3 no-print">
+    <div class="row g-2">
+        <div class="col-md-4">
+            <select name="courseId" class="form-select" onchange="this.form.submit()">
+                <option value="">All my courses</option>
+                @foreach (var c in Model.Courses)
+                {
+                    <option value="@c.Id" selected="@(c.Id == Model.CourseId)">@c.Title</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3"><input name="q" value="@Model.Search" class="form-control" placeholder="Search learner name" /></div>
+        <div class="col-md-3">
+            <select name="sort" class="form-select" onchange="this.form.submit()">
+                <option value="recent" selected="@(Model.Sort == "recent")">Most recently active</option>
+                <option value="avg_low" selected="@(Model.Sort == "avg_low")">Lowest average first</option>
+                <option value="avg_high" selected="@(Model.Sort == "avg_high")">Highest average first</option>
+                <option value="attempts" selected="@(Model.Sort == "attempts")">Most attempts</option>
+                <option value="name" selected="@(Model.Sort == "name")">Name A-Z</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid d-md-flex gap-2">
+            <button type="submit" class="btn btn-outline-success"><i class="bi bi-search me-1"></i>Search</button>
+            <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-counterclockwise"></i></a>
+        </div>
+    </div>
+</form>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">👥</div><div class="pw-stat-value">@Model.LearnerCount</div><small class="text-muted">Learners</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📝</div><div class="pw-stat-value">@Model.AttemptCount</div><small class="text-muted">Quiz attempts</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">📊</div><div class="pw-stat-value">@Model.AvgPercent%</div><small class="text-muted">Average score</small></div></div>
+    <div class="col-6 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">✅</div><div class="pw-stat-value">@Model.PassRatePercent%</div><small class="text-muted">Attempts passed (60%+)</small></div></div>
+    <div class="col-12 col-md"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🔥</div><div class="pw-stat-value">@Model.ActiveLearners7Days</div><small class="text-muted">Active this week</small></div></div>
+</div>
+
+@if (Model.AttemptCount == 0)
+{
+    <div class="card pw-card p-4 text-center">
+        <div class="fs-1">📭</div>
+        <h5 class="mb-1">No quiz attempts yet</h5>
+        <p class="text-muted mb-0">When learners take quizzes in your published courses, their results will appear here.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-lg-8"><div class="card pw-card p-3"><h6>Learning activity (last 14 days)</h6><div class="pw-chart"><canvas id="chActivity"></canvas></div></div></div>
+        <div class="col-lg-4"><div class="card pw-card p-3"><h6>Learners by average score</h6><div class="pw-chart"><canvas id="chDistribution"></canvas></div></div></div>
+        <div class="col-12"><div class="card pw-card p-3"><h6>Average score per lesson (%)</h6><div class="pw-chart"><canvas id="chLessons"></canvas></div></div></div>
+    </div>
+
+    @if (Model.NeedAttentionCount > 0)
+    {
+        <div class="alert alert-warning d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div><strong>@Model.NeedAttentionCount learner(s) need attention</strong> - their average is below 60% or they have not studied for more than 7 days.</div>
+        </div>
+    }
+
+    <div class="card pw-card p-3 mb-3">
+        <h5>Learners</h5>
+        @if (!Model.Learners.Any())
+        {
+            <p class="text-muted mb-0">No learner matches your search.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr><th>Learner</th><th>Progress</th><th>Average</th><th>Best</th><th>Attempts</th><th>XP</th><th>Last active</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Learners)
+                        {
+                            var progress = r.TotalLessons == 0 ? 0 : r.LessonsPassed * 100 / r.TotalLessons;
+                            <tr>
+                                <td>
+                                    <a asp-action="Learner" asp-route-id="@r.UserId" asp-route-courseId="@Model.CourseId" class="fw-bold text-decoration-none">@r.Username</a>
+                                    <div class="text-muted small">Level @r.Level</div>
+                                </td>
+                                <td style="min-width:140px">
+                                    <div class="progress" style="height:8px"><div class="progress-bar bg-success" style="width:@progress%"></div></div>
+                                    <small class="text-muted">@r.LessonsPassed / @r.TotalLessons lessons passed</small>
+                                </td>
+                                <td><span class="fw-bold">@r.AvgPercent%</span></td>
+                                <td>@r.BestPercent%</td>
+                                <td>@r.Attempts</td>
+                                <td>@r.Xp</td>
+                                <td class="small">@r.LastActive.ToString("dd MMM yyyy HH:mm")</td>
+                                <td><span class="badge @PerformanceUi.BadgeClass(r.Status)">@PerformanceUi.BadgeText(r.Status)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="card pw-card p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h5 class="mb-0">Lessons <small class="text-muted fs-6" id="lessonCount"></small></h5>
+            <div class="input-group input-group-sm no-print" style="max-width:320px">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" id="lessonSearch" class="form-control" placeholder="Search lesson or course" autocomplete="off" />
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0" id="lessonTable">
+                <thead><tr><th>Course</th><th>Lesson</th><th>Learners</th><th>Attempts</th><th>Average</th><th>Learners who passed</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.Lessons)
+                    {
+                        <tr>
+                            <td>@l.CourseTitle</td>
+                            <td class="fw-bold">@l.Title</td>
+                            <td>@l.Learners</td>
+                            <td>@l.Attempts</td>
+                            <td>
+                                @if (l.AvgPercent == null)
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge @PerformanceUi.BarClass(l.AvgPercent.Value)">@l.AvgPercent%</span>
+                                }
+                            </td>
+                            <td>@(l.PassRatePercent == null ? "-" : l.PassRatePercent + "%")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p id="lessonEmpty" class="text-muted text-center my-3 d-none">No lesson matches your search.</p>
+        <small class="text-muted mt-2">A red average (below 60%) means many learners find this lesson hard. You may want to add an explanation or easier questions.</small>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.AttemptCount > 0)
+    {
+        <script>
+            // live search for the Lessons table (no page reload)
+            (function () {
+                var box = document.getElementById('lessonSearch');
+                var rows = document.querySelectorAll('#lessonTable tbody tr');
+                var empty = document.getElementById('lessonEmpty');
+                var count = document.getElementById('lessonCount');
+                function update() {
+                    var q = box.value.trim().toLowerCase(), shown = 0;
+                    rows.forEach(function (tr) {
+                        var ok = tr.textContent.toLowerCase().indexOf(q) !== -1;
+                        tr.style.display = ok ? '' : 'none';
+                        if (ok) shown++;
+                    });
+                    empty.classList.toggle('d-none', shown !== 0);
+                    count.textContent = q ? '(' + shown + ' of ' + rows.length + ')' : '(' + rows.length + ')';
+                }
+                box.addEventListener('input', update);
+                update();
+            })();
+        </script>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                var data = @Html.Raw(Model.ChartsJson);
+                var style = getComputedStyle(document.body);
+                Chart.defaults.color = style.color;
+                Chart.defaults.borderColor = 'rgba(127,127,127,0.25)';
+                Chart.defaults.font.family = style.fontFamily;
+
+                var green = '#4f7fae', blue = '#9ec2e1', gold = '#f5b301', red = '#e5484d';
+
+                new Chart(document.getElementById('chActivity'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.activity.labels,
+                        datasets: [
+                            { label: 'Quizzes taken', data: data.activity.attempts, backgroundColor: 'rgba(63, 109, 154,0.75)' },
+                            { label: 'Active learners', data: data.activity.activeLearners, backgroundColor: 'rgba(245,179,1,0.85)' }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                });
+
+                new Chart(document.getElementById('chDistribution'), {
+                    type: 'doughnut',
+                    data: { labels: data.distribution.labels, datasets: [{ data: data.distribution.values, backgroundColor: [red, gold, blue, green] }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                });
+
+                new Chart(document.getElementById('chLessons'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.lessons.labels,
+                        datasets: [{
+                            data: data.lessons.values,
+                            backgroundColor: data.lessons.values.map(function (v) { return v >= 80 ? green : v >= 60 ? blue : red; })
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+                });
+            })();
+        </script>
+    }
+}

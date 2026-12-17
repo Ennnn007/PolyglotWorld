@@ -1,0 +1,179 @@
+﻿@model VipAdminIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "VIP management";
+    var inv = CultureInfo.InvariantCulture;
+    string StatusBadge(SubscriptionStatus s) => s switch { SubscriptionStatus.Active => "bg-success", SubscriptionStatus.Expired => "bg-secondary", _ => "bg-danger" };
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="mb-0"><i class="bi bi-gem me-2"></i>VIP management</h2>
+    <a class="btn btn-success" asp-action="CreatePlan"><i class="bi bi-plus-lg me-1"></i>Add plan</a>
+</div>
+
+@if (Model.HiddenPlans.Any())
+{
+    <div class="alert @(Model.AllPlansHidden ? "alert-danger" : "alert-warning") d-flex align-items-start gap-2 mb-3" role="alert">
+        <i class="bi @(Model.AllPlansHidden ? "bi-exclamation-octagon-fill" : "bi-eye-slash-fill") fs-5"></i>
+        <div class="flex-grow-1">
+            @if (Model.AllPlansHidden)
+            {
+                <strong>All VIP plans are hidden.</strong>
+                <span>Learners cannot buy VIP right now.</span>
+            }
+            else
+            {
+                <strong>@Model.HiddenPlans.Count VIP plan(s) hidden:</strong>
+                <span>learners cannot see or buy @(Model.HiddenPlans.Count == 1 ? "it" : "them").</span>
+            }
+            <div class="mt-1">
+                @foreach (var hp in Model.HiddenPlans)
+                {
+                    <span class="badge bg-secondary me-1">@hp.Name · @hp.Months month(s)</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">👑</div><div class="pw-stat-value">@Model.ActiveMembers</div><small class="text-muted">Active VIP members</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💤</div><div class="pw-stat-value">@Model.InactiveMembersCount</div><small class="text-muted">Inactive (VIP ended)</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">🧾</div><div class="pw-stat-value">@Model.TotalSubscriptions</div><small class="text-muted">Subscriptions</small></div></div>
+    <div class="col-6 col-md-3"><div class="card pw-card pw-stat text-center p-3"><div class="pw-stat-icon">💰</div><div class="pw-stat-value">RM @Model.Revenue.ToString("0.00", inv)</div><small class="text-muted">Demo revenue</small></div></div>
+</div>
+
+<div class="card pw-card p-3 mb-3">
+    <h5>Plans</h5>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Name</th><th>Months</th><th>Price</th><th>Order</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model.Plans)
+                {
+                    <tr>
+                        <td><strong>@p.Name</strong><div class="text-muted small">@p.Description</div></td>
+                        <td>@p.Months</td>
+                        <td>RM @p.Price.ToString("0.00", inv)</td>
+                        <td>@p.SortOrder</td>
+                        <td><span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">@(p.IsActive ? "On sale" : "Hidden")</span></td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="EditPlan" asp-route-id="@p.Id"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+                            <form asp-action="TogglePlan" asp-route-id="@p.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi @(p.IsActive ? "bi-eye-slash" : "bi-eye") me-1"></i>@(p.IsActive ? "Hide" : "Show")</button>
+                            </form>
+                            <form asp-action="DeletePlan" asp-route-id="@p.Id" method="post" class="d-inline" data-confirm="Delete this plan?">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-5">
+        <div class="card pw-card p-3 h-100">
+            <h5><i class="bi bi-gift me-1"></i>Give VIP to a learner</h5>
+            <form asp-action="Grant" method="post">
+                <div class="mb-2"><input type="text" name="username" class="form-control" placeholder="Learner username" /></div>
+                <div class="mb-2">
+                    <select name="months" class="form-select">
+                        <option value="1">1 month</option>
+                        <option value="3">3 months</option>
+                        <option value="6">6 months</option>
+                        <option value="12">12 months</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-warning"><i class="bi bi-gem me-1"></i>Give VIP</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card pw-card p-3 h-100">
+            <ul class="nav nav-pills mb-2">
+                <li class="nav-item"><a class="nav-link @(Model.ShowInactive ? "" : "active")" asp-action="Index"><i class="bi bi-people me-1"></i>Active (@Model.Members.Count)</a></li>
+                <li class="nav-item"><a class="nav-link @(Model.ShowInactive ? "active" : "")" asp-action="Index" asp-route-members="inactive"><i class="bi bi-moon-stars me-1"></i>Inactive (@Model.InactiveMembersCount)</a></li>
+            </ul>
+
+            @if (!Model.ShowInactive)
+            {
+                if (!Model.Members.Any())
+                {
+                    <p class="text-muted mb-0">No active VIP members yet.</p>
+                }
+                foreach (var m in Model.Members)
+                {
+                    <div class="d-flex justify-content-between align-items-center border-top py-2">
+                        <div>
+                            <a asp-controller="Profile" asp-action="Details" asp-route-id="@m.Id" class="fw-bold text-decoration-none">@m.Username</a>
+                            <span class="badge bg-success ms-1">Active</span>
+                            <div class="text-muted small">@(m.VipExpiry.HasValue ? "until " + m.VipExpiry.Value.ToLocalTime().ToString("dd MMM yyyy") : "no end date")</div>
+                        </div>
+                        <form asp-action="Revoke" asp-route-id="@m.Id" method="post" data-confirm="Remove VIP from this learner?">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Remove VIP</button>
+                        </form>
+                    </div>
+                }
+            }
+            else
+            {
+                if (!Model.InactiveMembers.Any())
+                {
+                    <p class="text-muted mb-0">Nobody has lost VIP yet. Members whose VIP expired or was removed will appear here.</p>
+                }
+                foreach (var m in Model.InactiveMembers)
+                {
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top py-2">
+                        <div>
+                            <a asp-controller="Profile" asp-action="Details" asp-route-id="@m.UserId" class="fw-bold text-decoration-none">@m.Username</a>
+                            <span class="badge @(m.Status == SubscriptionStatus.Cancelled ? "bg-danger" : "bg-secondary") ms-1">@(m.Status == SubscriptionStatus.Cancelled ? "Removed" : "Expired")</span>
+                            <div class="text-muted small">Last plan: @m.PlanName (@m.Months month(s)) · ended @m.EndDate.ToLocalTime().ToString("dd MMM yyyy")</div>
+                        </div>
+                        <form asp-action="Grant" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="username" value="@m.Username" />
+                            <select name="months" class="form-select form-select-sm" style="width:auto">
+                                <option value="1">1 month</option>
+                                <option value="3">3 months</option>
+                                <option value="6">6 months</option>
+                                <option value="12">12 months</option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-warning text-nowrap"><i class="bi bi-gem me-1"></i>Give VIP again</button>
+                        </form>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card pw-card p-3">
+    <h5><i class="bi bi-receipt me-1"></i>Latest subscriptions</h5>
+    @if (!Model.Recent.Any())
+    {
+        <p class="text-muted mb-0">Nothing yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Learner</th><th>Plan</th><th>From</th><th>Until</th><th>Paid</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.Recent)
+                    {
+                        <tr>
+                            <td>@s.User?.Username</td>
+                            <td>@s.PlanName <span class="text-muted small">(@s.Source)</span></td>
+                            <td>@s.StartDate.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td>@s.EndDate.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td>RM @s.AmountPaid.ToString("0.00", inv)</td>
+                            <td><span class="badge @StatusBadge(s.Status)">@s.Status</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,94 @@
+﻿@model VipIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "VIP";
+    var inv = CultureInfo.InvariantCulture;
+    string StatusBadge(SubscriptionStatus s) => s switch { SubscriptionStatus.Active => "bg-success", SubscriptionStatus.Expired => "bg-secondary", _ => "bg-danger" };
+}
+
+<section class="pw-hero-vip text-white rounded-4 p-4 p-md-5 mb-4 text-center">
+    <div class="display-4">👑</div>
+    <h2 class="mb-1">LinguaSphere VIP</h2>
+    <p class="mb-0 opacity-75">@T["vip.tagline"]</p>
+</section>
+
+@if (Model.IsVip)
+{
+    <div class="alert alert-warning d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <i class="bi bi-gem me-1"></i><strong>@T["vip.member"]</strong>
+            @if (Model.VipExpiry.HasValue)
+            {
+                <span>@Html.Raw(T.Format("vip.valid", "<strong>" + Model.VipExpiry.Value.ToLocalTime().ToString("dd MMM yyyy") + "</strong>", Model.DaysLeft))</span>
+            }
+            else
+            {
+                <span>@T["vip.noexpiry"]</span>
+            }
+        </div>
+        <span class="small">@T["vip.addmore"]</span>
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">❤️</div><h6>@T["vip.f1.t"]</h6><p class="text-muted small mb-0">@T["vip.f1.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">💎</div><h6>@T["vip.f2.t"]</h6><p class="text-muted small mb-0">@T["vip.f2.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">🌍</div><h6>@T["vip.f3.t"]</h6><p class="text-muted small mb-0">@T["vip.f3.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">📚</div><h6>@T["vip.f4.t"]</h6><p class="text-muted small mb-0">@T["vip.f4.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">🤝</div><h6>@T["vip.f5.t"]</h6><p class="text-muted small mb-0">@T["vip.f5.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">🖼️</div><h6>@T["vip.f6.t"]</h6><p class="text-muted small mb-0">@T["vip.f6.d"]</p></div></div>
+    <div class="col-md-6 col-lg-4"><div class="card pw-card p-3 h-100"><div class="fs-2">📞</div><h6>@T["vip.f7.t"]</h6><p class="text-muted small mb-0">@T["vip.f7.d"]</p></div></div>
+</div>
+
+<h4 class="pw-section-title text-center">@T["vip.chooseplan"]</h4>
+@if (!Model.Plans.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">@T["vip.noplans"]</div>
+}
+else
+{
+    <div class="row g-3 justify-content-center mb-4">
+        @foreach (var plan in Model.Plans)
+        {
+            <div class="col-md-4">
+                <div class="card pw-card p-4 h-100 text-center">
+                    <h5>@plan.Name</h5>
+                    <div class="display-6 fw-bold">RM @plan.Price.ToString("0.00", inv)</div>
+                    <div class="text-muted small mb-2">@T.Format("vip.months", plan.Months, (plan.Price / plan.Months).ToString("0.00", inv))</div>
+                    <p class="text-muted flex-grow-1">@plan.Description</p>
+                    <a class="btn btn-warning" asp-action="Checkout" asp-route-id="@plan.Id"><i class="bi bi-gem me-1"></i>@(Model.IsVip ? T["vip.addplan"] : T["vip.get"])</a>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (Model.History.Any())
+{
+    <div class="card pw-card p-3">
+        <h5><i class="bi bi-receipt me-1"></i>@T["vip.history"]</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>@T["vip.col.plan"]</th><th>@T["vip.col.from"]</th><th>@T["vip.col.until"]</th><th>@T["vip.col.paid"]</th><th>@T["vip.col.status"]</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var s in Model.History)
+                    {
+                        <tr>
+                            <td>@s.PlanName <span class="text-muted small">(@T["vip.source." + s.Source])</span></td>
+                            <td>@s.StartDate.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td>@s.EndDate.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td>RM @s.AmountPaid.ToString("0.00", inv)</td>
+                            <td><span class="badge @StatusBadge(s.Status)">@T["status." + s.Status]</span></td>
+                            <td class="text-end">
+                                @if (s.Source == "Purchase")
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-action="Receipt" asp-route-id="@s.Id"><i class="bi bi-receipt me-1"></i>@T["vip.receipt"]</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

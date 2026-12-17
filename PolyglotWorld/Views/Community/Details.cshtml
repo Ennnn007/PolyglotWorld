@@ -1,0 +1,126 @@
+﻿@model PostDetailsViewModel
+@using PolyglotWorld.Services
+@{
+    var p = Model.Post;
+    ViewData["Title"] = p.Title;
+    var here = Context.Request.Path.ToString();
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to community</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="d-flex align-items-center mb-3">
+        <a asp-controller="Profile" asp-action="Details" asp-route-id="@p.UserId" class="d-flex align-items-center text-decoration-none text-dark">
+            @if (!string.IsNullOrEmpty(p.User?.ProfilePicturePath))
+            {
+                <img class="pw-avatar-sm me-2" src="@p.User?.ProfilePicturePath" alt="" />
+            }
+            else
+            {
+
+                <span class="pw-avatar-sm pw-avatar-sm-initial me-2">@((p.User?.Username ?? "?").Substring(0, 1).ToUpper())</span>
+            }
+            <strong>@p.User?.Username</strong>
+        </a>
+        @if (p.User?.Role == UserRole.Educator)
+        {
+            <span class="badge bg-primary ms-2">Educator</span>
+        }
+        @if (p.User?.Role == UserRole.Admin)
+        {
+            <span class="badge bg-danger ms-2">Admin</span>
+        }
+        <span class="text-muted small ms-2">· @TimeText.Ago(p.CreatedAt)</span>
+        @if (p.Language != null)
+        {
+            <span class="pw-lang-chip ms-auto" style="margin:0;padding:2px 10px;">@p.Language.FlagEmoji @p.Language.Name</span>
+        }
+    </div>
+
+    <h3>@p.Title</h3>
+    <p style="white-space: pre-line;">@p.Content</p>
+
+    @if (!string.IsNullOrEmpty(p.ImagePath))
+    {
+        <img src="@p.ImagePath" class="pw-post-img mb-3" alt="Post picture" style="max-height: 480px;" />
+    }
+
+    <div class="d-flex align-items-center flex-wrap gap-2">
+        <form asp-action="ToggleLike" asp-route-id="@p.Id" method="post" class="d-inline">
+            <input type="hidden" name="returnUrl" value="@here" />
+            <button type="submit" class="btn btn-sm @(Model.LikedByMe ? "btn-danger" : "btn-outline-danger")"><i class="bi @(Model.LikedByMe ? "bi-heart-fill" : "bi-heart") me-1"></i>@Model.Likes @(Model.Likes == 1 ? "like" : "likes")</button>
+        </form>
+        <span class="text-muted small"><i class="bi bi-chat-dots me-1"></i>@Model.Comments.Count comment(s)</span>
+
+        <span class="ms-auto">
+            @if (!Model.CanEdit)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-controller="Reports" asp-action="Create" asp-route-type="Post" asp-route-id="@p.Id"><i class="bi bi-flag me-1"></i>Report</a>
+            }
+            @if (Model.CanEdit)
+            {
+                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+            }
+            @if (Model.CanDelete)
+            {
+                <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@p.Id"><i class="bi bi-trash me-1"></i>Delete</a>
+            }
+        </span>
+    </div>
+</div>
+
+<div class="card pw-card p-4" id="comments">
+    <h5 class="mb-3"><i class="bi bi-chat-dots me-1"></i>Comments (@Model.Comments.Count)</h5>
+
+    <form asp-action="AddComment" method="post" class="mb-3">
+        <input type="hidden" name="postId" value="@p.Id" />
+        <div class="input-group">
+            <input type="text" name="content" class="form-control" maxlength="500" placeholder="Write a comment or answer..." autocomplete="off" />
+            <button type="submit" class="btn btn-success"><i class="bi bi-send-fill me-1"></i>Send</button>
+        </div>
+    </form>
+
+    @if (!Model.Comments.Any())
+    {
+        <p class="text-muted mb-0">No comments yet. Start the conversation!</p>
+    }
+
+    @foreach (var c in Model.Comments)
+    {
+        var canDelete = c.UserId == Model.CurrentUserId || p.UserId == Model.CurrentUserId || Model.IsAdmin;
+        <div class="d-flex align-items-start border-top py-3">
+            <a asp-controller="Profile" asp-action="Details" asp-route-id="@c.UserId" class="me-2">
+                @if (!string.IsNullOrEmpty(c.User?.ProfilePicturePath))
+                {
+                    <img class="pw-avatar-sm" src="@c.User?.ProfilePicturePath" alt="" />
+                }
+                else
+                {
+
+                    <span class="pw-avatar-sm pw-avatar-sm-initial">@((c.User?.Username ?? "?").Substring(0, 1).ToUpper())</span>
+                }
+            </a>
+            <div class="flex-grow-1">
+                <div>
+                    <a asp-controller="Profile" asp-action="Details" asp-route-id="@c.UserId" class="fw-bold text-decoration-none text-dark">@c.User?.Username</a>
+                    @if (c.UserId == p.UserId)
+                    {
+                        <span class="badge bg-light text-dark border ms-1">Author</span>
+                    }
+                    <span class="text-muted small ms-1">· @TimeText.Ago(c.CreatedAt)</span>
+                </div>
+                <div style="white-space: pre-line;">@c.Content</div>
+            </div>
+            @if (c.UserId != Model.CurrentUserId)
+            {
+                <a class="btn btn-sm btn-outline-secondary me-1" title="Report this comment" asp-controller="Reports" asp-action="Create" asp-route-type="Comment" asp-route-id="@c.Id"><i class="bi bi-flag"></i></a>
+            }
+            @if (canDelete)
+            {
+                <form asp-action="DeleteComment" asp-route-id="@c.Id" method="post" data-confirm="Delete this comment?">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete comment"><i class="bi bi-trash"></i></button>
+                </form>
+            }
+        </div>
+    }
+</div>

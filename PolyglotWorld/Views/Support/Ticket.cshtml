@@ -1,0 +1,58 @@
+﻿@model TicketDetailsViewModel
+@using PolyglotWorld.Services
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = "Ticket #" + t.Id;
+    string Badge(TicketStatus s) => s switch { TicketStatus.Open => "bg-warning text-dark", TicketStatus.InProgress => "bg-info text-dark", TicketStatus.Resolved => "bg-success", _ => "bg-secondary" };
+}
+
+<a asp-action="My" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>My tickets</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="text-muted small">Ticket #@t.Id · @t.Category · @TimeText.Ago(t.CreatedAt)</div>
+            <h4 class="mb-0">@t.Subject</h4>
+            @if (t.Rating.HasValue)
+    {
+        <div class="mt-1 text-warning" title="@t.Rating / 5">
+            @for (var i = 1; i <= 5; i++) { <i class="bi @(i <= t.Rating ? "bi-star-fill" : "bi-star")"></i> }
+            <span class="text-muted small ms-1">@t.Rating / 5</span>
+        </div>
+    }
+        </div>
+        <span class="badge fs-6 align-self-start @Badge(t.Status)">@t.Status</span>
+    </div>
+    <hr />
+    <div style="white-space: pre-line;">@t.Message</div>
+</div>
+
+@foreach (var r in Model.Replies)
+{
+    <div class="pw-msg-row @(r.IsStaff ? "pw-msg-theirs" : "pw-msg-mine")">
+        <div class="pw-bubble @(r.IsStaff ? "pw-bubble-theirs" : "pw-bubble-mine")" style="max-width:85%;">
+            <div class="small fw-bold mb-1">@(r.IsStaff ? "Support team" : "You")</div>
+            <div>@r.Content</div>
+            <div class="pw-bubble-time">@TimeText.Ago(r.CreatedAt)</div>
+        </div>
+    </div>
+}
+
+<div class="card pw-card p-3 mt-3">
+    @if (t.Status == TicketStatus.Closed)
+    {
+        <p class="text-muted mb-0">This ticket is closed. <a asp-action="Create">Open a new one</a> if you still need help.</p>
+    }
+    else
+    {
+        <form asp-action="Reply" asp-route-id="@t.Id" method="post">
+            <div class="input-group">
+                <input type="text" name="content" class="form-control" maxlength="1000" placeholder="Write a reply..." autocomplete="off" />
+                <button type="submit" class="btn btn-success"><i class="bi bi-send-fill me-1"></i>Send</button>
+            </div>
+        </form>
+        <form asp-action="Close" asp-route-id="@t.Id" method="post" class="mt-2" data-confirm="Close this ticket?" data-confirm-style="primary" data-confirm-ok="Yes, continue">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-check2-circle me-1"></i>My problem is solved - close ticket</button>
+        </form>
+    }
+</div>

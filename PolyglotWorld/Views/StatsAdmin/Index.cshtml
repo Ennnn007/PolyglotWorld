@@ -1,0 +1,439 @@
+﻿@model StatsViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Statistics";
+    var inv = CultureInfo.InvariantCulture;
+
+    // ===== company details printed on the report: change them here =====
+    var companyName = "LinguaSphere";
+    var companyTagline = "Multilingual Learning Platform";
+    var companyAddress = "";    // for example: "12 Jalan Contoh, 83000 Batu Pahat, Johor"
+    var companyContact = "";    // for example: "support@yourcompany.com  |  +60 12-345 6789"
+    var logoUrl = "/images/logo.png";
+
+    string Arrow(string trend) => trend == "up" ? "▲" : trend == "down" ? "▼" : "–";
+    string TrendClass(string trend) => trend == "up" ? "text-success" : trend == "down" ? "text-danger" : "text-muted";
+}
+
+<style>
+    /* ---------- the paper version of the report ---------- */
+    .report-letterhead .report-company {
+        font-size: 1.9rem;
+        font-weight: 800;
+        color: #5f8fba;
+        line-height: 1.1;
+    }
+
+    .report-letterhead .report-tagline {
+        color: #555;
+    }
+
+    .report-letterhead .report-small {
+        font-size: 0.8rem;
+        color: #555;
+    }
+
+    .report-letterhead .report-rule {
+        border: 0;
+        border-top: 3px solid #5f8fba;
+        opacity: 1;
+        margin: 0.6rem 0 0.9rem;
+    }
+
+    .report-letterhead .report-title {
+        font-size: 1.6rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .report-letterhead .report-subtitle {
+        color: #333;
+        margin-bottom: 0.6rem;
+    }
+
+    .report-meta {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+        margin-bottom: 0.4rem;
+    }
+
+        .report-meta td {
+            border: 1px solid #bbb;
+            padding: 3px 8px;
+        }
+
+            .report-meta td.k {
+                background: #f0f4f4;
+                font-weight: 600;
+                width: 16%;
+            }
+
+    .report-h {
+        font-weight: 700;
+        border-bottom: 2px solid #5f8fba;
+        padding-bottom: 3px;
+        margin: 1.1rem 0 0.6rem;
+    }
+
+    .report-signature {
+        margin-top: 2.2rem;
+    }
+
+        .report-signature .line {
+            border-top: 1px solid #000;
+            margin-top: 2.4rem;
+            padding-top: 3px;
+            font-size: 0.8rem;
+        }
+
+    .report-end {
+        text-align: center;
+        font-size: 0.75rem;
+        color: #666;
+        margin-top: 1.2rem;
+        border-top: 1px solid #bbb;
+        padding-top: 6px;
+    }
+
+    @@page {
+        size: A4;
+        margin: 16mm 14mm 18mm 14mm;
+
+        @@bottom-left {
+            content: "@companyName  -  Monthly Statistics Report  -  @Model.MonthLabel  -  Confidential";
+            font-size: 8pt;
+            color: #666;
+        }
+
+        @@bottom-right {
+            content: "Page " counter(page) " of " counter(pages);
+            font-size: 8pt;
+            color: #666;
+        }
+    }
+
+    @@media print {
+        body {
+            font-size: 12px;
+        }
+
+        .pw-chart {
+            height: 190px;
+        }
+
+        .pw-half {
+            width: 50% !important;
+            flex: 0 0 auto;
+        }
+
+        .report-section {
+            break-inside: avoid;
+        }
+
+        .report-table {
+            font-size: 11.5px;
+        }
+
+            .report-table th, .report-table td {
+                border: 1px solid #bbb !important;
+                padding: 3px 8px !important;
+            }
+
+            .report-table th {
+                background: #e4f1ef !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+        .report-meta td.k {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .report-letterhead .report-rule {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+    }
+</style>
+
+<!-- ================= screen: title, month picker ================= -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
+    <h2 class="mb-0"><i class="bi bi-bar-chart-line me-2"></i>Statistics <span class="text-muted fs-5">@Model.MonthLabel</span></h2>
+    <form method="get" asp-action="Index" class="d-flex align-items-center gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-month="@Model.PrevMonthValue" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+        <input type="month" name="month" value="@Model.MonthValue" max="@Model.MaxMonthValue" class="form-control form-control-sm" style="width:auto" onchange="this.form.submit()" />
+        @if (Model.NextMonthValue != null)
+        {
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-month="@Model.NextMonthValue" title="Next month"><i class="bi bi-chevron-right"></i></a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled><i class="bi bi-chevron-right"></i></button>
+        }
+        <a class="btn btn-outline-success btn-sm" asp-action="Index">This month</a>
+        <a class="btn btn-success btn-sm" asp-action="Report" asp-route-month="@Model.MonthValue" target="_blank"><i class="bi bi-file-earmark-bar-graph me-1"></i>Open report</a>
+    </form>
+</div>
+
+<!-- ================= paper: letterhead (only when printing) ================= -->
+<div class="report-letterhead d-none d-print-block">
+    <div class="d-flex justify-content-between align-items-end">
+        <div>
+            <div class="report-company d-flex align-items-center gap-2">
+                @if (!string.IsNullOrWhiteSpace(logoUrl))
+                {
+                    <img src="@logoUrl" alt="" style="height:52px;width:auto" />
+                }
+                else
+                {
+                    <span>🌐</span>
+                }
+                <span>@companyName</span>
+            </div>
+            <div class="report-tagline">@companyTagline</div>
+            @if (!string.IsNullOrWhiteSpace(companyAddress))
+            {
+                <div class="report-small">@companyAddress</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(companyContact))
+            {
+                <div class="report-small">@companyContact</div>
+            }
+        </div>
+        <div class="text-end report-small"><strong>CONFIDENTIAL</strong><br />For internal use only</div>
+    </div>
+    <hr class="report-rule" />
+    <h1 class="report-title">Monthly Statistics Report</h1>
+    <div class="report-subtitle">
+        Reporting period: <strong>@Model.MonthLabel</strong>
+        (@Model.PeriodStart.ToString("dd MMM yyyy", inv) - @Model.PeriodEnd.ToString("dd MMM yyyy", inv))
+    </div>
+    <table class="report-meta">
+        <tr>
+            <td class="k">Report no.</td>
+            <td>@Model.ReportNo</td>
+            <td class="k">Generated on</td>
+            <td>@Model.GeneratedAt.ToString("dd MMM yyyy, HH:mm", inv)</td>
+            <td class="k">Prepared by</td>
+            <td>@Model.GeneratedBy</td>
+        </tr>
+    </table>
+</div>
+
+<!-- ================= 1. key figures ================= -->
+<div class="report-section">
+    <h5 class="report-h d-none d-print-block">1. Key figures</h5>
+
+    <!-- screen: cards -->
+    <div class="row g-3 mb-3 no-print">
+        @foreach (var m in Model.Metrics)
+        {
+            <div class="col-6 col-md-3">
+                <div class="card pw-card pw-stat text-center p-3 h-100">
+                    <div class="pw-stat-icon">@m.Icon</div>
+                    <div class="pw-stat-value">@m.CurrentText</div>
+                    <small class="text-muted">@m.Label</small>
+                    <div class="small mt-1 @TrendClass(m.Trend)">@Arrow(m.Trend) @m.ChangeText <span class="text-muted">vs @Model.PreviousMonthLabel</span></div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- paper: table -->
+    <div class="d-none d-print-block">
+        <table class="table table-sm report-table mb-1">
+            <thead>
+                <tr><th>Measure</th><th class="text-end">@Model.MonthLabel</th><th class="text-end">@Model.PreviousMonthLabel</th><th class="text-end">Change</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model.Metrics)
+                {
+                    <tr>
+                        <td>@m.Label</td>
+                        <td class="text-end fw-bold">@m.CurrentText</td>
+                        <td class="text-end">@m.PreviousText</td>
+                        <td class="text-end">@Arrow(m.Trend) @m.ChangeText</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <div class="small text-muted">Registered users at the end of @Model.MonthLabel: <strong>@Model.TotalUsersAtEnd</strong></div>
+    </div>
+</div>
+
+<!-- ================= 2. charts ================= -->
+<h5 class="report-h d-none d-print-block">2. Charts</h5>
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-6 pw-half report-section"><div class="card pw-card p-3"><h6>New users per day (@Model.MonthLabel)</h6><div class="pw-chart"><canvas id="chNewUsers"></canvas></div></div></div>
+    <div class="col-12 col-lg-6 pw-half report-section"><div class="card pw-card p-3"><h6>Learning activity per day</h6><div class="pw-chart"><canvas id="chActivity"></canvas></div></div></div>
+    <div class="col-12 col-lg-6 pw-half report-section"><div class="card pw-card p-3"><h6>Growth: last 12 months</h6><div class="pw-chart"><canvas id="chGrowth"></canvas></div></div></div>
+    <div class="col-12 col-lg-6 pw-half report-section"><div class="card pw-card p-3"><h6>VIP revenue per month (RM)</h6><div class="pw-chart"><canvas id="chRevenue"></canvas></div></div></div>
+    <div class="col-12 col-lg-4 pw-half report-section"><div class="card pw-card p-3"><h6>Quizzes by language</h6><div class="pw-chart"><canvas id="chLanguages"></canvas></div></div></div>
+    <div class="col-12 col-lg-4 pw-half report-section"><div class="card pw-card p-3"><h6>Most played courses</h6><div class="pw-chart"><canvas id="chCourses"></canvas></div></div></div>
+    <div class="col-12 col-lg-4 pw-half report-section"><div class="card pw-card p-3"><h6>Account types (today)</h6><div class="pw-chart"><canvas id="chRoles"></canvas></div></div></div>
+</div>
+
+<!-- ================= 3. month by month ================= -->
+<div class="report-section">
+    <h5 class="report-h">3. Month by month (last 12 months)</h5>
+    <div class="card pw-card p-3 mb-3">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 report-table">
+                <thead>
+                    <tr><th>Month</th><th class="text-end">New users</th><th class="text-end">Active learners</th><th class="text-end">Quizzes</th><th class="text-end">XP earned</th><th class="text-end">VIP purchases</th><th class="text-end">VIP revenue</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Monthly.AsEnumerable().Reverse())
+                    {
+                        <tr class="@(r.IsSelected ? "fw-bold table-success" : "")">
+                            <td>@r.Label</td>
+                            <td class="text-end">@r.NewUsers</td>
+                            <td class="text-end">@r.ActiveLearners</td>
+                            <td class="text-end">@r.Quizzes</td>
+                            <td class="text-end">@r.Xp.ToString("N0", inv)</td>
+                            <td class="text-end">@r.Purchases</td>
+                            <td class="text-end">RM @r.Revenue.ToString("N2", inv)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 4. top learners ================= -->
+<div class="report-section">
+    <h5 class="report-h">4. Top learners of @Model.MonthLabel</h5>
+    <div class="card pw-card p-3 mb-3">
+        @if (!Model.TopLearners.Any())
+        {
+            <p class="text-muted mb-0">Nobody earned XP in this month.</p>
+        }
+        else
+        {
+            <table class="table table-sm align-middle mb-0 report-table">
+                <thead><tr><th style="width:60px">Rank</th><th>Learner</th><th class="text-end">Level</th><th class="text-end">Quizzes</th><th class="text-end">XP earned</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.TopLearners.Select((x, i) => new { x, i }))
+                    {
+                        <tr>
+                            <td>@(l.i == 0 ? "🥇" : l.i == 1 ? "🥈" : l.i == 2 ? "🥉" : (l.i + 1).ToString())</td>
+                            <td>@l.x.Username</td>
+                            <td class="text-end">@l.x.Level</td>
+                            <td class="text-end">@l.x.Quizzes</td>
+                            <td class="text-end fw-bold">@l.x.Xp.ToString("N0", inv)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<!-- ================= 5. situation today ================= -->
+<div class="report-section">
+    <h5 class="report-h">5. Situation today (@Model.GeneratedAt.ToString("dd MMM yyyy", inv))</h5>
+    <div class="card pw-card p-3 mb-3">
+        <div class="row g-2">
+            <div class="col-6 col-md-3"><div class="text-muted small">VIP members</div><div class="fs-5 fw-bold">@Model.VipMembersNow</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted small">Open tickets / in progress</div><div class="fs-5 fw-bold">@Model.OpenTickets / @Model.InProgressTickets</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted small">Pending reports</div><div class="fs-5 fw-bold">@Model.PendingReports</div></div>
+            <div class="col-6 col-md-3"><div class="text-muted small">Blocked users</div><div class="fs-5 fw-bold">@Model.BlockedUsers</div></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3 no-print">
+            <a class="btn btn-outline-warning btn-sm" asp-controller="SupportAdmin" asp-action="Index" asp-route-status="Open"><i class="bi bi-headset me-1"></i>Open tickets</a>
+            <a class="btn btn-outline-danger btn-sm" asp-controller="ReportsAdmin" asp-action="Index"><i class="bi bi-flag me-1"></i>Pending reports</a>
+            <a class="btn btn-outline-secondary btn-sm" asp-controller="UsersAdmin" asp-action="Index" asp-route-status="blocked"><i class="bi bi-slash-circle me-1"></i>Blocked users</a>
+        </div>
+    </div>
+</div>
+
+<!-- ================= paper: signatures + end of report ================= -->
+<div class="d-none d-print-block report-section report-signature">
+    <div class="row">
+        <div class="col-6"><div class="line">Prepared by: @Model.GeneratedBy</div></div>
+        <div class="col-6"><div class="line">Approved by (name, signature and date)</div></div>
+    </div>
+    <div class="report-end">
+        End of report - figures come from the @companyName records for @Model.MonthLabel. Dates and times are shown in the server's local time.
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            var data = @Html.Raw(Model.ChartsJson);
+            var style = getComputedStyle(document.body);
+            Chart.defaults.color = style.color;
+            Chart.defaults.borderColor = 'rgba(127,127,127,0.25)';
+            Chart.defaults.font.family = style.fontFamily;
+            Chart.defaults.animation = false;   // so the charts are already drawn when the report is printed
+
+            var green = '#4f7fae', blue = '#9ec2e1', gold = '#f5b301', red = '#e5484d', purple = '#7f5af0';
+            var palette = [green, blue, gold, purple, red, '#38b2ac', '#ed8936', '#667eea'];
+            var counts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+            var withLegend = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+
+            new Chart(document.getElementById('chNewUsers'), {
+                type: 'line',
+                data: { labels: data.daily.labels, datasets: [{ data: data.daily.newUsers, borderColor: green, backgroundColor: 'rgba(79, 127, 174,0.15)', fill: true, tension: 0.3 }] },
+                options: counts
+            });
+
+            new Chart(document.getElementById('chActivity'), {
+                type: 'bar',
+                data: {
+                    labels: data.daily.labels,
+                    datasets: [
+                        { label: 'Quizzes taken', data: data.daily.attempts, backgroundColor: 'rgba(63, 109, 154,0.75)' },
+                        { label: 'Active learners', data: data.daily.activeLearners, backgroundColor: 'rgba(245,179,1,0.85)' }
+                    ]
+                },
+                options: withLegend
+            });
+
+            new Chart(document.getElementById('chGrowth'), {
+                type: 'line',
+                data: {
+                    labels: data.monthly.labels,
+                    datasets: [
+                        { label: 'New users', data: data.monthly.newUsers, borderColor: green, backgroundColor: green, tension: 0.3 },
+                        { label: 'Quizzes taken', data: data.monthly.quizzes, borderColor: blue, backgroundColor: blue, tension: 0.3 }
+                    ]
+                },
+                options: withLegend
+            });
+
+            new Chart(document.getElementById('chRevenue'), {
+                type: 'bar',
+                data: { labels: data.monthly.labels, datasets: [{ data: data.monthly.revenue, backgroundColor: gold }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            new Chart(document.getElementById('chLanguages'), {
+                type: 'bar',
+                data: { labels: data.languages.labels, datasets: [{ data: data.languages.values, backgroundColor: palette }] },
+                options: Object.assign({}, counts, { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } })
+            });
+
+            new Chart(document.getElementById('chCourses'), {
+                type: 'bar',
+                data: { labels: data.courses.labels, datasets: [{ data: data.courses.values, backgroundColor: palette }] },
+                options: counts
+            });
+
+            new Chart(document.getElementById('chRoles'), {
+                type: 'doughnut',
+                data: { labels: data.roles.labels, datasets: [{ data: data.roles.values, backgroundColor: [green, blue, red] }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            // make the charts fit the paper size when printing
+            window.addEventListener('beforeprint', function () { Object.values(Chart.instances).forEach(function (c) { c.resize(); }); });
+            window.addEventListener('afterprint', function () { Object.values(Chart.instances).forEach(function (c) { c.resize(); }); });
+        })();
+    </script>
+}

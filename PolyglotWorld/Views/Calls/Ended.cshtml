@@ -1,0 +1,15 @@
+﻿@model CallRoom
+@{
+    ViewData["Title"] = "Meeting ended";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card pw-card p-4 text-center">
+            <div class="display-4">📴</div>
+            <h3>This meeting has ended</h3>
+            <p class="text-muted">"@Model.Title" is not live any more.</p>
+            <div><a class="btn btn-success" asp-action="Index"><i class="bi bi-camera-video me-1"></i>Back to meetings</a></div>
+        </div>
+    </div>
+</div>

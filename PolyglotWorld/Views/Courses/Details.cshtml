@@ -1,0 +1,64 @@
+﻿@model Course
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<a asp-action="Index" class="text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to courses</a>
+
+<div class="card pw-card p-4 my-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">@Model.Title</h2>
+            <div class="text-muted">@Model.Language?.FlagEmoji @Model.Language?.Name · @Model.Level · created by @(Model.CreatedBy?.Username ?? "-")</div>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="mt-2 mb-0">@Model.Description</p>
+            }
+        </div>
+        <div class="text-end">
+            <span class="badge fs-6 @(Model.IsPublished ? "bg-success" : "bg-secondary")">@(Model.IsPublished ? "Published" : "Draft")</span>
+            <div class="mt-2">
+                <form asp-action="TogglePublish" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-sm @(Model.IsPublished ? "btn-outline-secondary" : "btn-success")"><i class="bi @(Model.IsPublished ? "bi-eye-slash" : "bi-cloud-upload") me-1"></i>@(Model.IsPublished ? "Unpublish" : "Publish")</button>
+                </form>
+                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+                <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@Model.Id"><i class="bi bi-trash me-1"></i>Delete</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card pw-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="mb-0">📝 Lessons</h5>
+        <a class="btn btn-success btn-sm" asp-controller="Lessons" asp-action="Create" asp-route-courseId="@Model.Id"><i class="bi bi-plus-lg me-1"></i>Add lesson</a>
+    </div>
+
+    @if (!Model.Lessons.Any())
+    {
+        <p class="text-muted mb-0">No lessons yet. Click <strong>Add lesson</strong> to start.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>#</th><th>Lesson</th><th>Questions</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.Lessons.OrderBy(x => x.OrderNo))
+                    {
+                        <tr>
+                            <td>@l.OrderNo</td>
+                            <td><a asp-controller="Lessons" asp-action="Details" asp-route-id="@l.Id" class="fw-bold text-decoration-none">@l.Title</a></td>
+                            <td>@l.Questions.Count</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-success" asp-controller="Lessons" asp-action="Details" asp-route-id="@l.Id"><i class="bi bi-list-check me-1"></i>Questions</a>
+                                <a class="btn btn-sm btn-outline-primary" asp-controller="Lessons" asp-action="Edit" asp-route-id="@l.Id"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+                                <a class="btn btn-sm btn-outline-danger" asp-controller="Lessons" asp-action="Delete" asp-route-id="@l.Id"><i class="bi bi-trash me-1"></i>Delete</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,88 @@
+﻿@model CallsIndexViewModel
+@using PolyglotWorld.Services
+@{
+    ViewData["Title"] = "Calls";
+}
+
+<div class="text-center mb-4">
+    <h2><i class="bi bi-camera-video me-2"></i>Meetings &amp; calls</h2>
+    <p class="text-muted mb-0">Start a group video or voice call and share the link. Up to @Model.NormalLimit people (VIP learners, educators and admins: up to @Model.BigLimit).</p>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-4">
+        <div class="card pw-card p-3 h-100">
+            <div class="fs-1 text-center">🎥</div>
+            <h5 class="text-center">Video meeting</h5>
+            <form asp-action="Create" method="post">
+                <input type="hidden" name="type" value="Video" />
+                <input type="text" name="title" class="form-control mb-2" maxlength="80" placeholder="Meeting name (optional)" />
+                <button type="submit" class="btn btn-success w-100"><i class="bi bi-camera-video-fill me-1"></i>Start video meeting</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card pw-card p-3 h-100">
+            <div class="fs-1 text-center">🎙️</div>
+            <h5 class="text-center">Voice call</h5>
+            <form asp-action="Create" method="post">
+                <input type="hidden" name="type" value="Voice" />
+                <input type="text" name="title" class="form-control mb-2" maxlength="80" placeholder="Call name (optional)" />
+                <button type="submit" class="btn btn-outline-success w-100"><i class="bi bi-telephone-fill me-1"></i>Start voice call</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card pw-card p-3 h-100">
+            <div class="fs-1 text-center">🔗</div>
+            <h5 class="text-center">Join with a code</h5>
+            <form asp-action="Join" method="post">
+                <input type="text" name="code" class="form-control mb-2" placeholder="abc-defg-hjk or the full link" autocomplete="off" />
+                <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-box-arrow-in-right me-1"></i>Join</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if (Model.FriendRooms.Any())
+{
+    <div class="card pw-card p-3 mb-3">
+        <h5><i class="bi bi-broadcast me-1"></i>Your friends are in a call</h5>
+        @foreach (var r in Model.FriendRooms)
+        {
+            <div class="d-flex justify-content-between align-items-center border-top py-2">
+                <div>
+                    <strong>@r.Title</strong>
+                    <div class="text-muted small">@(r.Type == CallKind.Video ? "Video" : "Voice") · hosted by @r.Host?.Username · @TimeText.Ago(r.CreatedAt)</div>
+                </div>
+                <a class="btn btn-sm btn-success" asp-action="Room" asp-route-code="@r.Code"><i class="bi bi-box-arrow-in-right me-1"></i>Join</a>
+            </div>
+        }
+    </div>
+}
+
+<div class="card pw-card p-3">
+    <h5><i class="bi bi-clock-history me-1"></i>My recent meetings</h5>
+    @if (!Model.MyRooms.Any())
+    {
+        <p class="text-muted mb-0">You have not hosted a meeting yet.</p>
+    }
+    @foreach (var r in Model.MyRooms)
+    {
+        <div class="d-flex justify-content-between align-items-center border-top py-2">
+            <div>
+                <strong>@r.Title</strong> <span class="badge @(r.IsActive ? "bg-success" : "bg-secondary")">@(r.IsActive ? "Live" : "Ended")</span>
+                <div class="text-muted small">@(r.Type == CallKind.Video ? "Video" : "Voice") · code <code>@r.Code</code> · @TimeText.Ago(r.CreatedAt)</div>
+            </div>
+            @if (r.IsActive)
+            {
+                <div class="d-flex gap-2">
+                    <a class="btn btn-sm btn-success" asp-action="Room" asp-route-code="@r.Code"><i class="bi bi-box-arrow-in-right me-1"></i>Open</a>
+                    <form asp-action="End" asp-route-code="@r.Code" method="post" data-confirm="End this meeting for everyone?">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-telephone-x me-1"></i>End</button>
+                    </form>
+                </div>
+            }
+        </div>
+    }
+</div>

@@ -1,0 +1,113 @@
+﻿@model SupportIndexViewModel
+@{
+    ViewData["Title"] = "Help center";
+    var groups = Model.Articles.GroupBy(a => a.Category).ToList();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var isAdmin = User.IsInRole("Admin");
+}
+
+<div class="pw-crumbs mb-3"><a asp-controller="Home" asp-action="Index">Home</a> / Help center</div>
+
+<!-- ============ top: headline + search ============ -->
+<section class="pw-landing-hero mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <span class="pw-eyebrow mb-3">Let's talk</span>
+            <h1 class="pw-display mb-3" style="font-size: clamp(2rem, 4.4vw, 3.2rem);">We are here to help you keep learning.</h1>
+            <p class="pw-lead mb-4">Find a quick answer below, or tell us what you need. Our team reads every message.</p>
+
+            <form method="get">
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input name="q" value="@Model.Search" class="form-control" placeholder="Search help articles (e.g. hearts, password, report)" />
+                    <button type="submit" class="btn btn-success">Search</button>
+                    @if (!string.IsNullOrWhiteSpace(Model.Search))
+                    {
+                        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg"></i></a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+
+@if (!isAdmin)
+{
+<!-- ============ ways to reach us ============ -->
+<div class="mb-2 pw-reveal">
+    <span class="pw-eyebrow">Contact</span>
+    <h3 class="mt-3 mb-1">Choose the easiest way to reach us.</h3>
+    <p class="text-muted">Pick what fits your message, and we will point it to the right person.</p>
+</div>
+
+<div class="row g-3 mb-5">
+    @{
+        var cards = new[]
+        {
+            (Icon: "💬", Title: "Ask a question", Text: "Not sure how something works? Ask us and we will explain.", Category: "Enquiry"),
+            (Icon: "🐞", Title: "Report a problem", Text: "Something is broken or looks wrong? Tell us what you saw.", Category: "Problem"),
+            (Icon: "💡", Title: "Send feedback", Text: "Have an idea to make LinguaSphere better? We would love to hear it.", Category: "Feedback")
+        };
+        var i = 0;
+    }
+    @foreach (var c in cards)
+    {
+        <div class="col-md-4 pw-reveal" style="--d:@((i * 0.1).ToString(System.Globalization.CultureInfo.InvariantCulture))s">
+            @if (signedIn)
+            {
+                <a class="card pw-card pw-link pw-feature h-100 p-4 text-decoration-none text-body" asp-action="Create" asp-route-category="@c.Category">
+                    <div class="pw-icon-tile mb-3">@c.Icon</div>
+                    <h5>@c.Title</h5>
+                    <p class="text-muted">@c.Text</p>
+                    <span class="pw-arrow mt-auto">Start <i class="bi bi-arrow-right"></i></span>
+                </a>
+            }
+            else
+            {
+                <a class="card pw-card pw-link pw-feature h-100 p-4 text-decoration-none text-body" asp-controller="Account" asp-action="Login">
+                    <div class="pw-icon-tile mb-3">@c.Icon</div>
+                    <h5>@c.Title</h5>
+                    <p class="text-muted">@c.Text</p>
+                    <span class="pw-arrow mt-auto">Log in to start <i class="bi bi-arrow-right"></i></span>
+                </a>
+            }
+        </div>
+        i++;
+    }
+    @if (signedIn)
+    {
+        <div class="col-12 pw-reveal">
+            <a class="card pw-card pw-link p-3 text-decoration-none text-body flex-row align-items-center gap-3" asp-action="My">
+                <div class="pw-icon-tile" style="width:44px;height:44px;font-size:1.2rem;">📥</div>
+                <div class="flex-grow-1"><strong>See my tickets</strong><div class="text-muted small">Check the answers to your earlier messages.</div></div>
+                <span class="pw-arrow">Open <i class="bi bi-arrow-right"></i></span>
+            </a>
+        </div>
+    }
+</div>
+}
+
+<!-- ============ FAQ ============ -->
+<div class="mb-3 pw-reveal">
+    <span class="pw-eyebrow">FAQ</span>
+    <h3 class="mt-3 mb-1">Quick answers</h3>
+</div>
+
+@if (!groups.Any())
+{
+    <div class="card pw-card p-4 text-center text-muted">No help articles found. Try other words, or contact us above.</div>
+}
+
+@foreach (var g in groups)
+{
+    <h5 class="pw-section-title">@g.Key</h5>
+    <div class="accordion mb-3" id="faqGroup@(g.Key.GetHashCode().ToString().Replace("-", "n"))">
+        @foreach (var a in g)
+        {
+            <div class="accordion-item">
+                <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq@(a.Id)">@a.Question</button></h2>
+                <div id="faq@(a.Id)" class="accordion-collapse collapse"><div class="accordion-body text-muted" style="white-space: pre-line;">@a.Answer</div></div>
+            </div>
+        }
+    </div>
+}

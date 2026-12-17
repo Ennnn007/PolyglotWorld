@@ -1,0 +1,444 @@
+﻿@model CallRoomViewModel
+@{
+    var room = Model.Room;
+    var isVideo = room.Type == CallKind.Video;
+    ViewData["Title"] = room.Title;
+}
+
+<div id="callApp" data-code="@room.Code" data-video="@(isVideo ? "1" : "0")" data-name="@Model.MyName" data-lobby="@Url.Action("Index", "Calls")">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+            <h4 class="mb-0">@room.Title</h4>
+            <small class="text-muted">@(isVideo ? "Video meeting" : "Voice call") · code <code>@room.Code</code> · <i class="bi bi-people"></i> <span id="count">0</span> / @room.MaxParticipants</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" id="btnCopy" class="btn btn-sm btn-outline-secondary" data-link="@Model.InviteUrl"><i class="bi bi-link-45deg me-1"></i>Copy link</button>
+        </div>
+    </div>
+
+    @if (Model.IsHost && Model.InviteIsLocal)
+    {
+        <div class="alert alert-warning py-2">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            <strong>Only this computer can open this link.</strong>
+            It starts with <code>localhost</code>, so friends on other devices cannot get in.
+            Open the site through a public address (for example a Visual Studio Dev Tunnel) and put that address in
+            <code>Call:PublicUrl</code> in <code>appsettings.json</code>.
+        </div>
+    }
+
+    <div id="status" class="alert alert-info py-2"><span class="spinner-border spinner-border-sm me-2"></span>Connecting...</div>
+
+    <div class="row g-3">
+        <div class="col-lg-9">
+            <div id="grid" class="pw-grid"></div>
+        </div>
+
+        <div class="col-lg-3">
+            <div class="card pw-card p-2 mb-2">
+                <div class="fw-bold small mb-1"><i class="bi bi-chat-text me-1"></i>Chat</div>
+                <div id="chatBox" class="pw-call-chat mb-2"></div>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="chatInput" class="form-control" maxlength="500" placeholder="Message everyone..." autocomplete="off" />
+                    <button type="button" id="chatSend" class="btn btn-success"><i class="bi bi-send-fill"></i></button>
+                </div>
+            </div>
+
+            @if (Model.Friends.Any())
+            {
+                <div class="card pw-card p-2">
+                    <div class="fw-bold small mb-1"><i class="bi bi-person-plus me-1"></i>Invite a friend</div>
+                    @foreach (var f in Model.Friends)
+                    {
+                        <form asp-action="InviteFriend" method="post" class="d-flex justify-content-between align-items-center py-1">
+                            <input type="hidden" name="code" value="@room.Code" />
+                            <input type="hidden" name="friendId" value="@f.Id" />
+                            <span class="small">@f.Username</span>
+                            <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-send me-1"></i>Invite</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="pw-controls">
+        <button type="button" id="btnMic" class="btn btn-light pw-ctrl" title="Microphone"><i class="bi bi-mic-fill"></i></button>
+        @if (isVideo)
+        {
+            <button type="button" id="btnCam" class="btn btn-light pw-ctrl" title="Camera"><i class="bi bi-camera-video-fill"></i></button>
+            <button type="button" id="btnShare" class="btn btn-light pw-ctrl" title="Share screen"><i class="bi bi-display"></i></button>
+        }
+        <button type="button" id="btnLeave" class="btn btn-danger pw-ctrl" title="Leave"><i class="bi bi-telephone-x-fill"></i></button>
+        @if (Model.IsHost)
+        {
+            <form asp-action="End" asp-route-code="@room.Code" method="post" class="d-inline" data-confirm="End the meeting for everyone?">
+                <button type="submit" class="btn btn-outline-danger pw-ctrl" style="width:auto;border-radius:26px;padding:0 16px;" title="End for everyone"><i class="bi bi-x-octagon me-1"></i>End for all</button>
+            </form>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        (function () {
+            var app = document.getElementById('callApp');
+            var code = app.getAttribute('data-code');
+            var wantVideo = app.getAttribute('data-video') === '1';
+            var myName = app.getAttribute('data-name');
+            var lobbyUrl = app.getAttribute('data-lobby');
+
+            var grid = document.getElementById('grid');
+            var statusBox = document.getElementById('status');
+            var countEl = document.getElementById('count');
+            var chatBox = document.getElementById('chatBox');
+            var btnMic = document.getElementById('btnMic');
+            var btnCam = document.getElementById('btnCam');
+            var btnShare = document.getElementById('btnShare');
+
+            // Google's free STUN servers help two browsers find each other
+            var rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+
+            var connection = new signalR.HubConnectionBuilder().withUrl('/hubs/call').build();
+            var localStream = null, camTrack = null, screenStream = null;
+            var audioOn = true, videoOn = wantVideo, sharing = false, left = false;
+            var peers = {};   // connectionId -> { pc, name, pending }
+
+            // ---------- small helpers ----------
+            function setStatus(text, kind) {
+                statusBox.className = 'alert py-2 alert-' + (kind || 'info');
+                statusBox.textContent = text;
+                statusBox.style.display = text ? '' : 'none';
+            }
+            function initial(name) { return (name || '?').trim().substring(0, 1).toUpperCase(); }
+            function updateCount() { countEl.textContent = grid.querySelectorAll('.pw-tile').length; }
+
+            function ensureTile(id, name, isSelf) {
+                var tile = document.getElementById('tile-' + id);
+                if (tile) return tile;
+
+                tile = document.createElement('div');
+                tile.className = 'pw-tile';
+                tile.id = 'tile-' + id;
+
+                var video = document.createElement('video');
+                video.autoplay = true;
+                video.playsInline = true;
+                if (isSelf) { video.muted = true; video.classList.add('pw-mirror'); }
+
+                var off = document.createElement('div');
+                off.className = 'pw-tile-off';
+                off.textContent = initial(name);
+
+                var label = document.createElement('div');
+                label.className = 'pw-tile-name';
+                var micIcon = document.createElement('i');
+                micIcon.className = 'bi bi-mic-mute-fill text-danger me-1';
+                micIcon.style.display = 'none';
+                var nameSpan = document.createElement('span');
+                nameSpan.textContent = name;
+                label.appendChild(micIcon);
+                label.appendChild(nameSpan);
+
+                tile.appendChild(video);
+                tile.appendChild(off);
+                tile.appendChild(label);
+                grid.appendChild(tile);
+                updateCount();
+                return tile;
+            }
+
+            function setTileState(id, audio, video) {
+                var tile = document.getElementById('tile-' + id);
+                if (!tile) return;
+                tile.querySelector('.pw-tile-off').style.display = video ? 'none' : 'flex';
+                tile.querySelector('.bi-mic-mute-fill').style.display = audio ? 'none' : 'inline';
+            }
+
+            function removeTile(id) {
+                var tile = document.getElementById('tile-' + id);
+                if (tile) tile.remove();
+                updateCount();
+            }
+
+            function sendSignal(id, type, payload) {
+                return connection.invoke('SendSignal', id, type, JSON.stringify(payload)).catch(function () { });
+            }
+
+            // ---------- camera and microphone ----------
+            async function startMedia() {
+                var devices = navigator.mediaDevices;
+                if (devices && devices.getUserMedia) {
+                    try {
+                        localStream = await devices.getUserMedia({ audio: true, video: wantVideo ? { width: { ideal: 640 }, height: { ideal: 360 } } : false });
+                    } catch (e) {
+                        if (wantVideo) {
+                            try {
+                                localStream = await devices.getUserMedia({ audio: true, video: false });
+                                videoOn = false;
+                                setStatus('Your camera is not available, so you join with sound only.', 'warning');
+                            } catch (e2) { localStream = null; }
+                        }
+                    }
+                }
+                if (!localStream) {
+                    localStream = new MediaStream();
+                    audioOn = false;
+                    videoOn = false;
+                    setStatus('We could not use your microphone or camera. Please allow access in the browser. You can still listen.', 'warning');
+                }
+                camTrack = localStream.getVideoTracks()[0] || null;
+                if (!localStream.getAudioTracks().length) audioOn = false;
+                if (!camTrack) videoOn = false;
+
+                btnMic.disabled = !localStream.getAudioTracks().length;
+                if (btnCam) btnCam.disabled = !camTrack;
+                if (btnShare) btnShare.disabled = !camTrack;
+                refreshButtons();
+            }
+
+            function refreshButtons() {
+                btnMic.className = 'btn pw-ctrl ' + (audioOn ? 'btn-light' : 'btn-danger');
+                btnMic.innerHTML = '<i class="bi ' + (audioOn ? 'bi-mic-fill' : 'bi-mic-mute-fill') + '"></i>';
+                if (btnCam) {
+                    btnCam.className = 'btn pw-ctrl ' + (videoOn ? 'btn-light' : 'btn-danger');
+                    btnCam.innerHTML = '<i class="bi ' + (videoOn ? 'bi-camera-video-fill' : 'bi-camera-video-off-fill') + '"></i>';
+                }
+                if (btnShare) btnShare.className = 'btn pw-ctrl ' + (sharing ? 'btn-primary' : 'btn-light');
+            }
+
+            function broadcastState() {
+                setTileState('me', audioOn, videoOn || sharing);
+                connection.invoke('UpdateState', audioOn, videoOn || sharing).catch(function () { });
+            }
+
+            btnMic.addEventListener('click', function () {
+                audioOn = !audioOn;
+                localStream.getAudioTracks().forEach(function (t) { t.enabled = audioOn; });
+                refreshButtons();
+                broadcastState();
+            });
+
+            if (btnCam) btnCam.addEventListener('click', function () {
+                videoOn = !videoOn;
+                if (camTrack) camTrack.enabled = videoOn;
+                refreshButtons();
+                broadcastState();
+            });
+
+            // ---------- share screen (replaces the camera picture for everybody) ----------
+            function replaceVideoTrack(newTrack) {
+                Object.keys(peers).forEach(function (id) {
+                    var sender = peers[id].pc.getSenders().find(function (s) { return s.track && s.track.kind === 'video'; });
+                    if (sender) sender.replaceTrack(newTrack);
+                });
+            }
+
+            function showMyPreview(track) {
+                var video = document.querySelector('#tile-me video');
+                var stream = new MediaStream(localStream.getAudioTracks().concat(track ? [track] : []));
+                video.srcObject = stream;
+                video.classList.toggle('pw-mirror', track === camTrack);
+            }
+
+            async function stopShare() {
+                if (!sharing) return;
+                sharing = false;
+                if (screenStream) { screenStream.getTracks().forEach(function (t) { t.stop(); }); screenStream = null; }
+                replaceVideoTrack(camTrack);
+                showMyPreview(camTrack);
+                refreshButtons();
+                broadcastState();
+            }
+
+            if (btnShare) btnShare.addEventListener('click', async function () {
+                if (sharing) { stopShare(); return; }
+                if (!camTrack || !navigator.mediaDevices.getDisplayMedia) { setStatus('Screen sharing is not available here.', 'warning'); return; }
+                try {
+                    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                } catch (e) { return; }
+                var track = screenStream.getVideoTracks()[0];
+                track.onended = stopShare;
+                sharing = true;
+                replaceVideoTrack(track);
+                showMyPreview(track);
+                refreshButtons();
+                broadcastState();
+            });
+
+            // ---------- one connection to every other person (mesh) ----------
+            function createPeer(id, name, initiator) {
+                if (peers[id]) return peers[id];
+
+                var pc = new RTCPeerConnection(rtcConfig);
+                var peer = { pc: pc, name: name, pending: [] };
+                peers[id] = peer;
+                ensureTile(id, name, false);
+
+                localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
+                if (!localStream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
+                if (wantVideo && !localStream.getVideoTracks().length) pc.addTransceiver('video', { direction: 'recvonly' });
+
+                pc.onicecandidate = function (e) { if (e.candidate) sendSignal(id, 'candidate', e.candidate); };
+                pc.ontrack = function (e) {
+                    var video = ensureTile(id, name, false).querySelector('video');
+                    if (video.srcObject !== e.streams[0]) {
+                        video.srcObject = e.streams[0];
+                        var p = video.play();
+                        if (p && p.catch) p.catch(function () { });
+                    }
+                };
+
+                if (initiator) makeOffer(id);
+                return peer;
+            }
+
+            async function makeOffer(id) {
+                var peer = peers[id];
+                try {
+                    var offer = await peer.pc.createOffer();
+                    await peer.pc.setLocalDescription(offer);
+                    sendSignal(id, 'offer', peer.pc.localDescription);
+                } catch (err) { console.warn('offer failed', err); }
+            }
+
+            async function flushCandidates(peer) {
+                while (peer.pending.length) {
+                    try { await peer.pc.addIceCandidate(new RTCIceCandidate(peer.pending.shift())); } catch (e) { }
+                }
+            }
+
+            function removePeer(id) {
+                var peer = peers[id];
+                if (peer) { try { peer.pc.close(); } catch (e) { } delete peers[id]; }
+                removeTile(id);
+            }
+
+            // ---------- messages from the server ----------
+            connection.on('PeerJoined', function (info) {
+                createPeer(info.connectionId, info.name, false);   // the newcomer sends the offer
+                setTileState(info.connectionId, info.audioOn, info.videoOn);
+            });
+
+            connection.on('PeerLeft', function (id) { removePeer(id); });
+
+            connection.on('PeerState', function (id, audio, video) { setTileState(id, audio, video); });
+
+            connection.on('Signal', async function (from, fromName, type, data) {
+                var msg = JSON.parse(data);
+                var peer = peers[from] || createPeer(from, fromName, false);
+                var pc = peer.pc;
+                try {
+                    if (type === 'offer') {
+                        await pc.setRemoteDescription(new RTCSessionDescription(msg));
+                        await flushCandidates(peer);
+                        var answer = await pc.createAnswer();
+                        await pc.setLocalDescription(answer);
+                        sendSignal(from, 'answer', pc.localDescription);
+                    } else if (type === 'answer') {
+                        await pc.setRemoteDescription(new RTCSessionDescription(msg));
+                        await flushCandidates(peer);
+                    } else if (type === 'candidate') {
+                        if (pc.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(msg));
+                        else peer.pending.push(msg);
+                    }
+                } catch (err) { console.warn('signal error', err); }
+            });
+
+            connection.on('Chat', function (name, text, utc) {
+                var row = document.createElement('div');
+                row.className = 'small mb-1';
+                var who = document.createElement('strong');
+                who.textContent = name + ' ';
+                var time = document.createElement('span');
+                time.className = 'text-muted';
+                time.textContent = new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                var body = document.createElement('div');
+                body.textContent = text;
+                row.appendChild(who);
+                row.appendChild(time);
+                row.appendChild(body);
+                chatBox.appendChild(row);
+                chatBox.scrollTop = chatBox.scrollHeight;
+            });
+
+            connection.on('RoomEnded', function () {
+                setStatus('The host ended the meeting.', 'warning');
+                shutDown();
+                setTimeout(function () { window.location.href = lobbyUrl; }, 2000);
+            });
+
+            connection.onclose(function () {
+                if (!left) setStatus('The connection was lost. Please reload the page to join again.', 'danger');
+            });
+
+            // ---------- chat box ----------
+            function sendChat() {
+                var input = document.getElementById('chatInput');
+                var text = input.value.trim();
+                if (!text) return;
+                connection.invoke('SendChat', text).catch(function () { });
+                input.value = '';
+            }
+            document.getElementById('chatSend').addEventListener('click', sendChat);
+            document.getElementById('chatInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
+
+            // ---------- copy link ----------
+            document.getElementById('btnCopy').addEventListener('click', function () {
+                var link = this.getAttribute('data-link');
+                var button = this;
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(link).then(function () {
+                        button.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied';
+                        setTimeout(function () { button.innerHTML = '<i class="bi bi-link-45deg me-1"></i>Copy link'; }, 1800);
+                    });
+                } else { window.prompt('Copy this link:', link); }
+            });
+
+            // ---------- leaving ----------
+            function shutDown() {
+                left = true;
+                Object.keys(peers).forEach(removePeer);
+                if (screenStream) screenStream.getTracks().forEach(function (t) { t.stop(); });
+                if (localStream) localStream.getTracks().forEach(function (t) { t.stop(); });
+                connection.stop();
+            }
+
+            document.getElementById('btnLeave').addEventListener('click', async function () {
+                try { await connection.invoke('Leave'); } catch (e) { }
+                shutDown();
+                window.location.href = lobbyUrl;
+            });
+            window.addEventListener('beforeunload', function () { left = true; connection.stop(); });
+
+            // ---------- start ----------
+            (async function start() {
+                await startMedia();
+
+                var me = ensureTile('me', myName + ' (you)', true);
+                me.querySelector('video').srcObject = localStream;
+                setTileState('me', audioOn, videoOn);
+
+                try {
+                    await connection.start();
+                    var result = await connection.invoke('Join', code);
+                    if (!result.ok) {
+                        setStatus(result.error, 'danger');
+                        shutDown();
+                        return;
+                    }
+                    result.peers.forEach(function (p) {
+                        createPeer(p.connectionId, p.name, true);          // I am new, so I call everybody who is already here
+                        setTileState(p.connectionId, p.audioOn, p.videoOn);
+                    });
+                    await connection.invoke('UpdateState', audioOn, videoOn);
+                    if (!statusBox.className.includes('alert-warning')) setStatus('', 'info');
+                } catch (err) {
+                    setStatus('Could not connect to the meeting server. Please reload the page.', 'danger');
+                }
+            })();
+        })();
+    </script>
+}

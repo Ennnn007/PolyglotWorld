@@ -1,0 +1,54 @@
+﻿@model DeleteAccountViewModel
+@{
+    ViewData["Title"] = T["del.title"];
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card pw-card p-4 border border-danger-subtle">
+            <div class="text-center">
+                <div class="display-4">⚠️</div>
+                <h3>@T["del.q"]</h3>
+            </div>
+            <ul class="text-muted">
+                <li>@T["del.l1"]</li>
+                <li>@T["del.l2"]</li>
+                <li>@T["del.l3"]</li>
+            </ul>
+
+            <form asp-action="DeleteAccount" method="post" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label">@T["del.pw"]</label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="Confirm" class="form-check-input" />
+                    <label asp-for="Confirm" class="form-check-label">@T["del.confirm"]</label>
+                    <div><span asp-validation-for="Confirm" class="text-danger small"></span></div>
+                </div>
+
+                <button type="submit" class="btn btn-danger"><i class="bi bi-trash me-1"></i>@T["set.deletebtn"]</button>
+                <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-x-lg me-1"></i>@T["common.cancel"]</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var form = document.querySelector('form[action*="DeleteAccount"]');
+            var box = document.getElementById('Confirm');
+            var msg = document.querySelector('[data-valmsg-for="Confirm"]');
+            if (!form || !box || !msg) return;
+            form.addEventListener('submit', function (e) {
+                if (!box.checked) { e.preventDefault(); msg.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T["del.tick"])); }
+            });
+            box.addEventListener('change', function () { if (box.checked) msg.textContent = ''; });
+        })();
+    </script>
+}
